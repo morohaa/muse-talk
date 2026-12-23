@@ -91,7 +91,15 @@ export const CSS = `
 }
 
 /* ---------- the room ---------- */
-.room, .room picture, .room .shade { position: absolute; inset: 0; }
+/* The background is its own fixed layer, sized to the whole screen
+   (--app-full-height, the height with no keyboard) and pinned to the top of
+   the visible space. The root shrinks to the space above the keyboard and
+   the foreground glides within it, but the picture and its shade neither
+   rescale nor slide: opening the keyboard only covers its lower part.
+   It sits first in the root, under the top bar, stage, composer and
+   panels, which all paint over it as before. */
+.room { position: fixed; left: 0; right: 0; top: var(--app-top, 0px); height: var(--app-full-height, 100dvh); }
+.room picture, .room .shade { position: absolute; inset: 0; }
 .room picture { opacity: 0; transition: opacity 1.6s; }
 .room picture.shown { opacity: 1; }
 .room img { display: block; width: 100%; height: 100%; object-fit: cover; }

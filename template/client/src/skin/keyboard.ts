@@ -7,8 +7,11 @@
 // variables on the root (--app-height, --app-top, --kb-height) so the layout
 // is computed from the space actually visible, and reports whether the
 // keyboard is open so the skin can compact itself (the .keyboard-open rules
-// in style.ts). Updates are throttled to one per frame; the CSS transitions
-// smooth whatever steps the browser reports.
+// in style.ts). It also writes --app-full-height, the height with no
+// keyboard, which the room background keeps so the picture itself never
+// rescales or slides while the foreground glides. Updates are throttled to
+// one per frame; the CSS transitions smooth whatever steps the browser
+// reports.
 import { useEffect, useState, type RefObject } from "react";
 
 /** A viewport shorter than this much is a keyboard, not browser chrome. */
@@ -36,10 +39,14 @@ export function useKeyboardViewport(root: RefObject<HTMLElement | null>): boolea
         width = viewport.width;
         baseline = viewport.height;
       }
-      baseline = Math.max(baseline, viewport.height);
+      // Only a touch screen has a keyboard to allow for; elsewhere the
+      // baseline simply tracks the window, so a desktop resize is not
+      // mistaken for one and the background follows the window as before.
+      baseline = coarse.matches ? Math.max(baseline, viewport.height) : viewport.height;
       const keyboard = Math.max(0, baseline - viewport.height);
       element.style.setProperty("--app-height", `${viewport.height}px`);
       element.style.setProperty("--app-top", `${viewport.offsetTop}px`);
+      element.style.setProperty("--app-full-height", `${baseline}px`);
       element.style.setProperty("--kb-height", `${keyboard}px`);
       setOpen(coarse.matches && keyboard > KEYBOARD_MIN);
     };

@@ -13,7 +13,7 @@ an update of muse-talk overwrites it.
 | `scene.tsx`, `assets/` | the background for day, evening and night |
 | `style.ts` | the stylesheet, as a string; the colors are tokens in its first blocks |
 | `icons.tsx` | the icons |
-| `keyboard.ts` | follows the on-screen keyboard through the visual viewport (`--app-height`/`--app-top`/`--kb-height` on the root, `.keyboard-open` class) |
+| `keyboard.ts` | follows the on-screen keyboard through the visual viewport (`--app-height`/`--app-top`/`--app-full-height`/`--kb-height` on the root, `.keyboard-open` class) |
 
 A change of colors needs only the tokens in `style.ts`; another background only `assets/` and those tokens.
 
@@ -50,7 +50,9 @@ cannot play until then.
   `100dvh` is taller than the screen, and its top slides under Muse's header. The one exception is the keyboard:
   `keyboard.ts` sets `--app-height`/`--app-top` from the visual viewport so the root covers the visible space, and the
   `.keyboard-open` rules compact the stage (smaller portrait, less spacer) with transitions, so the bubble and its
-  subtitle stay whole above the composer instead of sliding under it.
+  subtitle stay whole above the composer instead of sliding under it. The background is not part of that animation:
+  keep it a fixed layer of its own, sized by `--app-full-height` (the height with no keyboard), so the picture and
+  its shade stay put while only the foreground glides.
 - The phone is the main screen (portrait, about 390 px wide); check that nothing overflows there, and that the text field
   stays above the keyboard and the safe area (`env(safe-area-inset-bottom)`).
 
