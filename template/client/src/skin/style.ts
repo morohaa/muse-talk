@@ -107,8 +107,10 @@ export const CSS = `
 .topbar .round[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
 
 /* ---------- the stage ---------- */
-/* The rows do not depend on what is in them, so the face never moves. */
-.stage { position: relative; isolation: isolate; display: grid; grid-template-rows: minmax(0, 4fr) auto minmax(0, 7fr); justify-items: center; padding: 0 20px 52px; transition: padding 0.3s; }
+/* The rows do not depend on what is in them, so the face never moves. The
+   top spacer is the smaller share, so the portrait and bubble sit a little
+   above center and the bubble keeps the larger share for long lines. */
+.stage { position: relative; isolation: isolate; display: grid; grid-template-rows: minmax(0, 2.5fr) auto minmax(0, 8.5fr); justify-items: center; padding: 0 20px 52px; transition: padding 0.3s; }
 .portrait { --size: clamp(110px, min(56vw, 34dvh), 280px); grid-row: 2; position: relative; width: var(--size); height: var(--size); padding: 6px; border-radius: 50%; background: var(--rim); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); }
 .halo { position: absolute; inset: -24%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--halo) 40%, transparent 70%); opacity: calc(0.3 + var(--level, 0) * 0.7); transform: scale(calc(0.94 + var(--level, 0) * 0.16)); }
 .is-waiting .halo { animation: think 2.4s ease-in-out infinite; }
