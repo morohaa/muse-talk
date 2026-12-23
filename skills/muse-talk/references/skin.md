@@ -54,8 +54,12 @@ cannot play until then.
   stay whole above the composer and the foreground glides with the keyboard in both directions. Do not compact with
   binary `.keyboard-open` rules instead — flipping the stage to its compact end state partway through the rise was
   the jump on opening (closing only looked smooth because the growing viewport drove it); the class remains as a
-  threshold signal for binary needs, toggled in the same frame as the variables. The containers carry no transition
-  either — the viewport animates with the keyboard, and layout transitions on top of that lag and ghost. The background is not
+  threshold signal for binary needs, toggled in the same frame as the variables. Keep the transition that smooths it:
+  the host WebView delivers visual viewport resizes in steps, not per frame, so the raw interpolation jumps step by
+  step and flashes in both directions. `--kb-t`/`--app-height`/`--app-top` are registered with `@property` and
+  transition on the root (`.kb-smooth`, 220ms ease-out, touch only), smoothing every `calc()` in sync; where
+  `@property` is unsupported, `.kb-fallback` transitions the root's height/top and each compacting element instead.
+  Never stack both — element transitions on top of the variable transition lag and ghost. The background is not
   part of that animation: its layer is plain `fixed; inset: 0` and may shrink, but the picture is painted at a
   `background-size` locked to the pixel size recorded with no keyboard up (`--bg-width`/`--bg-height` from
   `keyboard.ts`, re-recorded only on a width change with no keyboard up), anchored `50% 0`, and the shade's gradient

@@ -43,7 +43,7 @@ export function Skin() {
               : "idle";
   const { scene, choice, choose } = useScene();
   const root = useRef<HTMLDivElement | null>(null);
-  const keyboardOpen = useKeyboardViewport(root);
+  const { open: keyboardOpen, smooth: keyboardSmooth } = useKeyboardViewport(root);
   const [panel, setPanel] = useState<PanelName | null>(null);
   const t = STRINGS[state.lang];
   const close = useCallback(() => setPanel(null), []);
@@ -56,7 +56,7 @@ export function Skin() {
   return (
     <div
       ref={root}
-      className={`mt scene-${scene} ${panel ? "has-panel" : ""} ${keyboardOpen ? "keyboard-open" : ""}`}
+      className={`mt scene-${scene} ${panel ? "has-panel" : ""} ${keyboardOpen ? "keyboard-open" : ""} ${keyboardSmooth === null ? "" : keyboardSmooth ? "kb-smooth" : "kb-fallback"}`}
       lang={state.lang === "ja" ? "ja" : "zh-CN"}
     >
       <style>{CSS}</style>

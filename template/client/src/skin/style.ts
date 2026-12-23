@@ -2,6 +2,17 @@
 // The colors are tokens on .mt, set per scene, so that the first blocks alone
 // can change the whole look.
 export const CSS = `
+/* Registered so they can transition: keyboard.ts writes these from the
+   visual viewport, whose resize events arrive in steps in the host
+   WebView, not per frame — written raw, every calc() below jumps step by
+   step and the stage flashes. As registered properties with a transition
+   on .mt (see the keyboard section at the bottom), each step is smoothed
+   into a glide that tracks the keyboard. Where @property is unsupported
+   the variables still work, just unregistered, and .kb-fallback puts the
+   transition on the elements instead. */
+@property --kb-t { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --app-height { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --app-top { syntax: "<length>"; inherits: true; initial-value: 0px; }
 .mt {
   --text: #f4f5fb;
   --muted: rgba(236, 239, 250, 0.72);
@@ -18,10 +29,17 @@ export const CSS = `
   --shade: linear-gradient(rgba(6, 9, 22, 0.5), transparent 26%, transparent 52%, rgba(6, 9, 22, 0.82));
   --base: #0b1024;
   /* Keyboard progress, 0 closed to 1 open, written by keyboard.ts from the
-     visual viewport every frame of the keyboard's own animation. Every
-     compacting size below is a calc() interpolation on it, so opening and
-     closing glide symmetrically; nothing flips at a threshold. */
+     visual viewport as the keyboard moves. Every compacting size below is
+     a calc() interpolation on it, so opening and closing glide
+     symmetrically; nothing flips at a threshold. The viewport's events
+     arrive in steps, so the glide itself is the --kb-t transition on .mt
+     (registered above), not the event rate. --app-height/--app-top get
+     the same treatment, or the root's own height would step under the
+     smoothed foreground. The defaults here only cover the moment before
+     keyboard.ts first writes them (it does so before first paint). */
   --kb-t: 0;
+  --app-height: 100dvh;
+  --app-top: 0px;
   /* The portrait's size, interpolated between its resting clamp
      (110px..280px, 56vw / 34% of the visible height) and its keyboard
      clamp (64px..120px, 30vw / 18%). On the root, not the portrait, so
@@ -170,8 +188,9 @@ export const CSS = `
   grid-template-rows: minmax(0, calc(max(0px, var(--app-height, 100dvh) - var(--portrait-size) - 184px) * (0.227 - 0.06 * var(--kb-t)))) auto minmax(0, 1fr);
   padding: 0 20px calc(52px - 38px * var(--kb-t));
 }
-/* Sized by --portrait-size (see .mt), which follows the keyboard frame by
-   frame; no transition on top, or it would lag the keyboard and ghost. */
+/* Sized by --portrait-size (see .mt), which follows the keyboard through
+   the smoothed --kb-t; no transition of its own in .kb-smooth mode, or it
+   would lag the variable and ghost (the fallback adds one — see below). */
 .portrait { grid-row: 2; position: relative; width: var(--portrait-size); height: var(--portrait-size); padding: 6px; border-radius: 50%; background: var(--rim); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); }
 .halo { position: absolute; inset: -24%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--halo) 40%, transparent 70%); opacity: calc(0.3 + var(--level, 0) * 0.7); transform: scale(calc(0.94 + var(--level, 0) * 0.16)); }
 .is-waiting .halo { animation: think 2.4s ease-in-out infinite; }
@@ -229,12 +248,35 @@ export const CSS = `
 @keyframes listen { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent); } }
 
 /* ---------- keyboard open ---------- */
-/* There are no .keyboard-open layout rules any more: compaction is the
-   --kb-t interpolation spread through the rules above (top bar, stage,
-   portrait, bubble, composer), driven frame by frame by keyboard.ts, so
-   the foreground moves with the keyboard instead of jumping to its
-   compact end state partway through the rise. The class remains on the
-   root as a threshold signal for binary needs only. */
+/* There are no .keyboard-open layout rules: compaction is the --kb-t
+   interpolation spread through the rules above (top bar, stage, portrait,
+   bubble, composer), so the foreground moves with the keyboard instead of
+   jumping to its compact end state partway through the rise. The class
+   remains on the root as a threshold signal for binary needs only.
+   The animation is the transition here. The host WebView delivers visual
+   viewport resizes in steps, so without it the interpolation jumps step
+   by step — opening and closing both, with a flash as the stage relayouts
+   each step. In .kb-smooth mode (keyboard.ts found @property support) the
+   registered variables themselves transition, smoothing every calc() at
+   once and in sync; 220ms ease-out tracks the keyboard's own rise, each
+   new step retargeting the glide. Without @property (.kb-fallback) an
+   unregistered variable cannot interpolate — it would flip halfway — so
+   the transition goes on the root's height/top and on each compacting
+   element instead. The two modes never stack: element transitions on top
+   of the variable transition lag and ghost. Touch only: a desktop window
+   resize should stay instant. The mode class is added after keyboard.ts
+   has written the variables once, so first layout does not animate. */
+@media (pointer: coarse) {
+  .mt.kb-smooth { transition: --kb-t 220ms ease-out, --app-height 220ms ease-out, --app-top 220ms ease-out; }
+  .mt.kb-fallback { transition: height 220ms ease-out, top 220ms ease-out; }
+  .mt.kb-fallback .topbar { transition: padding 220ms ease-out; }
+  .mt.kb-fallback .stage { transition: grid-template-rows 220ms ease-out, padding 220ms ease-out; }
+  .mt.kb-fallback .portrait { transition: width 220ms ease-out, height 220ms ease-out; }
+  .mt.kb-fallback .speech { transition: padding-top 220ms ease-out; }
+  .mt.kb-fallback .bubble { transition: min-height 220ms ease-out, max-height 220ms ease-out, padding 220ms ease-out; }
+  .mt.kb-fallback .bubble p, .mt.kb-fallback .bubble .subtitle { transition: font-size 220ms ease-out, line-height 220ms ease-out, margin-top 220ms ease-out; }
+  .mt.kb-fallback .composer { transition: padding 220ms ease-out; }
+}
 
 /* ---------- panels ---------- */
 .scrim { position: absolute; inset: 0; z-index: 1; }
@@ -301,6 +343,6 @@ export const CSS = `
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mt *, .mt *::before { animation: none !important; transition: none !important; }
+  .mt, .mt *, .mt *::before { animation: none !important; transition: none !important; }
 }
 `;

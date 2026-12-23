@@ -13,9 +13,13 @@
 // stage in one frame, partway through the rise, was the visible jump on
 // opening; closing looked smooth only because the growing viewport drove
 // it. The class is still toggled, in the same frame as the variables, as
-// a threshold signal for anything that truly is binary.) The containers
-// have no CSS transition: the viewport animates with the keyboard, and
-// transitions on top of that ghosted.
+// a threshold signal for anything that truly is binary.) The animation
+// is a CSS transition, and it has to be: the host WebView delivers visual
+// viewport resizes in steps, not per frame, so the raw interpolation
+// jumps step by step and flashes. Where @property is supported the
+// registered variables transition on the root (.kb-smooth in style.ts),
+// smoothing every calc() in sync; elsewhere the elements transition
+// instead (.kb-fallback). Never both — stacked transitions lag and ghost.
 //
 // The room background's painting is locked in pixels (--bg-width,
 // --bg-height): the size recorded with no keyboard up, never updated while
@@ -30,7 +34,7 @@
 // loaded with browser chrome showing, since scrolled away). A width change
 // that arrives while the viewport is keyboard-short is not trusted — hosts
 // do that too — and is picked up once the keyboard closes.
-import { useEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 
 /** A viewport shorter than this much is a keyboard, not browser chrome. */
 const KEYBOARD_MIN = 120;
@@ -43,13 +47,31 @@ const KEYBOARD_MIN = 120;
  */
 const KEYBOARD_SHARE = 0.38;
 
-export function useKeyboardViewport(root: RefObject<HTMLElement | null>): boolean {
+export function useKeyboardViewport(root: RefObject<HTMLElement | null>): {
+  open: boolean;
+  /** True where @property can smooth the variables; null until known. */
+  smooth: boolean | null;
+} {
   const [open, setOpen] = useState(false);
+  const [smooth, setSmooth] = useState<boolean | null>(null);
 
-  useEffect(() => {
+  // Layout effect, not effect: the variables are written before first
+  // paint, so the root never shows its pre-keyboard default height, and
+  // the mode class lands after that first write — first layout does not
+  // animate in from the defaults.
+  useLayoutEffect(() => {
     const element = root.current;
     const viewport = window.visualViewport;
-    if (!element || !viewport) return;
+    if (!element) return;
+    if (!viewport) {
+      // No visual viewport to follow: pin the height to the root's own
+      // box so the 100dvh default in style.ts cannot overshoot the host's
+      // insets, and take the element-transition fallback.
+      element.style.setProperty("--app-height", `${element.clientHeight}px`);
+      setSmooth(false);
+      return;
+    }
+    setSmooth(typeof CSS !== "undefined" && "registerProperty" in CSS);
     const coarse = window.matchMedia("(pointer: coarse)");
     let frame = 0;
     // The tallest visible height at the current width: the height with no
@@ -122,5 +144,5 @@ export function useKeyboardViewport(root: RefObject<HTMLElement | null>): boolea
     };
   }, [root]);
 
-  return open;
+  return { open, smooth };
 }
