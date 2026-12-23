@@ -13,7 +13,7 @@ an update of muse-talk overwrites it.
 | `scene.tsx`, `assets/` | the background for day, evening and night |
 | `style.ts` | the stylesheet, as a string; the colors are tokens in its first blocks |
 | `icons.tsx` | the icons |
-| `keyboard.ts` | follows the on-screen keyboard through the visual viewport (`--app-height`/`--app-top`/`--app-full-height`/`--kb-height` on the root, `.keyboard-open` class) |
+| `keyboard.ts` | follows the on-screen keyboard through the visual viewport (`--app-height`/`--app-top`/`--bg-width`/`--bg-height`/`--kb-height` on the root, `.keyboard-open` class) |
 
 A change of colors needs only the tokens in `style.ts`; another background only `assets/` and those tokens.
 
@@ -51,8 +51,10 @@ cannot play until then.
   `keyboard.ts` sets `--app-height`/`--app-top` from the visual viewport so the root covers the visible space, and the
   `.keyboard-open` rules compact the stage (smaller portrait, less spacer) with transitions, so the bubble and its
   subtitle stay whole above the composer instead of sliding under it. The background is not part of that animation:
-  keep it a fixed layer of its own, sized by `--app-full-height` (the height with no keyboard), so the picture and
-  its shade stay put while only the foreground glides.
+  keep it a fixed layer of its own, locked to the pixel size recorded with no keyboard up (`--bg-width`/`--bg-height`
+  from `keyboard.ts`, re-recorded only on a width change with no keyboard up). Viewport units will not hold it still —
+  the host WebView resizes the layout viewport when the keyboard opens, so even `100lvh` changes and the picture is
+  re-cropped. Locked in pixels, the picture and its shade stay put while only the foreground glides.
 - The phone is the main screen (portrait, about 390 px wide); check that nothing overflows there, and that the text field
   stays above the keyboard and the safe area (`env(safe-area-inset-bottom)`).
 
