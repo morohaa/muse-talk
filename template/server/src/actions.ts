@@ -236,7 +236,7 @@ export const Actions = {
 
   setSetting: defineAction({
     description: "設定を1つ保存する。",
-    request: z.object({ key: z.enum(["voice", "spareVoice", "subtitles", "motion", "lang"]), value: z.string().max(20) }),
+    request: z.object({ key: z.enum(["voice", "spareVoice", "subtitles", "motion", "lang", "micLang"]), value: z.string().max(20) }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();

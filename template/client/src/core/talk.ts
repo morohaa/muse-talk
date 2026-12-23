@@ -59,6 +59,8 @@ export type TalkState = {
   /** Whether the portrait breathes, blinks and nods along (pseudo-Live2D). */
   motionOn: boolean;
   lang: Lang;
+  /** The microphone's language: Chinese via the browser, Japanese offline. */
+  micLang: Lang;
   /** False in silent mode: no voice is set, so nothing is spoken at all. */
   voiceConfigured: boolean;
   /** The voice server is starting up (warmVoice asked, not ready yet). */
@@ -100,6 +102,7 @@ class TalkStore {
     subtitlesOn: true,
     motionOn: true,
     lang: "zh",
+    micLang: "zh",
     voiceConfigured,
     warming: false,
     voicing: false,
@@ -168,6 +171,7 @@ class TalkStore {
         subtitlesOn: settings.subtitles !== "off",
         motionOn: settings.motion !== "off",
         lang: settings.lang === "ja" ? "ja" : "zh",
+        micLang: settings.micLang === "ja" ? "ja" : "zh",
       });
     } catch (error) {
       this.fail(this.text(`没能读出对话(${String(error)})`, `会話を読み込めませんでした(${String(error)})`));
@@ -308,6 +312,11 @@ class TalkStore {
   async setLang(lang: Lang) {
     this.set({ lang });
     await api.setSetting({ key: "lang", value: lang });
+  }
+
+  async setMicLang(micLang: Lang) {
+    this.set({ micLang });
+    await api.setSetting({ key: "micLang", value: micLang });
   }
 
   async clearHistory() {

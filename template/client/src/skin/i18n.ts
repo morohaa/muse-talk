@@ -31,6 +31,8 @@ export type Strings = {
   forget: string;
   settings: string;
   langLabel: string;
+  micLangLabel: string;
+  micLangHint: string;
   voice: string;
   voiceHint: string;
   voiceNotSet: string;
@@ -104,6 +106,8 @@ export const STRINGS: Record<Lang, Strings> = {
     forget: "让她忘掉",
     settings: "设置",
     langLabel: "界面语言",
+    micLangLabel: "麦克风语言",
+    micLangHint: "中文用系统语音识别（需要联网），日语用离线模型。",
     voice: "用声音回复",
     voiceHint: "关掉就只用文字回复。",
     voiceNotSet: "声音还没有设置",
@@ -175,6 +179,8 @@ export const STRINGS: Record<Lang, Strings> = {
     forget: "忘れてもらう",
     settings: "設定",
     langLabel: "表示言語",
+    micLangLabel: "マイクの言語",
+    micLangHint: "中国語はシステムの音声認識（要ネット接続）、日本語はオフラインのモデルを使います。",
     voice: "声で返事をする",
     voiceHint: "オフにすると、文字だけで返事をします。",
     voiceNotSet: "声はまだ設定されていません",

@@ -134,7 +134,10 @@ Tell the user, briefly:
 
 - On a PC, type and press Enter; the character answers aloud. The PC app opens spaces in a frame without a microphone,
   so there is no microphone button there.
-- In the Android app, the microphone button lets them talk by voice; the first tap downloads 18 MB for listening.
+- In the Android app, the microphone button lets them talk by voice. The microphone language setting (「麦克风语言」,
+  default Chinese) picks the recognizer: Chinese goes through the browser's own speech recognition (the system's
+  service, needs the network; unsupported devices say so and suggest switching), Japanese runs the offline
+  chibi-asr model, whose first tap downloads 18 MB for listening.
 - Muse restarts its VM now and then, which stops irodori-cpu. Opening the space after ten minutes without talking starts a small
   task that gets the voice ready (about 20 s). A reply before that, or a sentence whose voice is late, is read in a
   spare voice (chibi-tts), unless the spare-voice setting is off, in which case it waits for her own voice.
@@ -164,5 +167,6 @@ template no longer has. Rebuild, and run `speak-reply.py --setup` if `scripts/` 
 | the spare voice takes seconds | `<space>/voice/chibi/` | the models are missing: run `scripts/fetch-chibi.py <space>` |
 | the page reloads by itself after a reply | `actions.ts` | an action the agent calls must not call `ctx.invalidateQueries()` |
 | the microphone button is missing on Android | `micSupport()` in `core/input.ts` | the screen gives no microphone; typing still works |
+| Chinese voice input says it is unsupported, or needs the network | `startBrowser()` in `core/ears.ts` | the device has no SpeechRecognition service, or it cannot reach it; switch the microphone language to Japanese (offline) or type |
 
 The voice files stay for a day; `speak-reply.py` removes older ones.

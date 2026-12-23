@@ -11,6 +11,7 @@ import {
 } from "react";
 import { character, EMOTIONS, type Emotion } from "../../../server/src/talk";
 import { api } from "../api";
+import { ears } from "../core/ears";
 import { FACES, faceOf } from "../core/faces";
 import { talk, type Lang, type TalkState, type Turn } from "../core/talk";
 import { ICONS } from "./icons";
@@ -494,6 +495,24 @@ export function SettingsPanel({
           <button aria-pressed={state.lang === "ja"} onClick={() => void talk.setLang("ja")}>
             日本語
           </button>
+        </div>
+      </div>
+      <div className="setting">
+        <h3>{t.micLangLabel}</h3>
+        <p>{t.micLangHint}</p>
+        <div className="segments two" role="group" aria-label={t.micLangLabel}>
+          {(["zh", "ja"] as Lang[]).map((value) => (
+            <button
+              key={value}
+              aria-pressed={state.micLang === value}
+              onClick={() => {
+                ears.stop(); // the running recognizer speaks the old language
+                void talk.setMicLang(value);
+              }}
+            >
+              {value === "zh" ? "中文" : "日本語"}
+            </button>
+          ))}
         </div>
       </div>
       {state.voiceConfigured ? (
