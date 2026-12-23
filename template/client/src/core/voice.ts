@@ -4,7 +4,10 @@
 // shared/voice/turn-<id>-<n>.wav; readVoice gives it once it is there. When a
 // sentence's voice is late, or the voice server is starting or has failed,
 // chibi-tts reads that sentence and the rest of the reply, so that one reply
-// never goes back and forth between two voices.
+// never goes back and forth between two voices. With the spare voice turned
+// off in the settings, the page instead keeps waiting for the character's own
+// voice (the caller allows up to a minute a sentence) and shows the sentence
+// as text only if it still does not come.
 import { api } from "../api";
 import { voiceFileName, type Segment } from "../../../server/src/talk";
 import { decodePcm, decodeWav } from "./audio";
@@ -31,14 +34,23 @@ function serverIsAway(status: string | null): boolean {
   }
 }
 
-/** The agent's voice for a sentence, or null if it does not come within `wait` ms. */
-async function agentVoice(name: string, wait: number, live: () => boolean): Promise<AudioBuffer | null> {
+/**
+ * The agent's voice for a sentence, or null if it does not come within `wait`
+ * ms. `waitThrough` keeps waiting while the voice server starts, for when the
+ * spare voice is off and there is nothing to fall back to.
+ */
+async function agentVoice(
+  name: string,
+  wait: number,
+  live: () => boolean,
+  waitThrough = false,
+): Promise<AudioBuffer | null> {
   const deadline = Date.now() + wait;
   while (live()) {
     try {
       const file = await api.readVoice({ name });
       if (file.found) return await decodeWav(file.audio);
-      if (serverIsAway(file.status)) return null;
+      if (!waitThrough && serverIsAway(file.status)) return null;
     } catch {
       // asked again until the deadline
     }
@@ -58,15 +70,20 @@ async function spareVoice(text: string): Promise<Voice> {
   return SILENT;
 }
 
-/** Gets a reply's sentences one at a time. `live` says whether they are still wanted. */
-export function replyVoice(turnId: number, segments: Segment[], live: () => boolean) {
+/**
+ * Gets a reply's sentences one at a time. `live` says whether they are still
+ * wanted. With `spareOn` false, a late sentence is never read by chibi-tts:
+ * it waits the full `wait` for the character's voice, then shows as text.
+ */
+export function replyVoice(turnId: number, segments: Segment[], live: () => boolean, spareOn = true) {
   let spare = false;
   return async (index: number, wait: number): Promise<Voice> => {
     const segment = segments[index];
     if (!segment) return SILENT;
     if (!spare) {
-      const buffer = await agentVoice(voiceFileName(turnId, index), wait, live);
+      const buffer = await agentVoice(voiceFileName(turnId, index), wait, live, !spareOn);
       if (buffer) return { buffer, source: "irodori" };
+      if (!spareOn) return SILENT;
       spare = true;
     }
     return live() ? spareVoice(segment.text) : SILENT;

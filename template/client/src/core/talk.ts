@@ -45,6 +45,8 @@ export type TalkState = {
   /** A reply is ready, but the browser allows sound only after a tap. */
   needsTap: boolean;
   voiceOn: boolean;
+  /** Whether a late sentence falls back to the spare voice, or waits. */
+  spareVoiceOn: boolean;
   /** Whether Chinese subtitles show under each sentence. */
   subtitlesOn: boolean;
   lang: Lang;
@@ -55,6 +57,7 @@ export type TalkState = {
 const FIRST_WAIT = 10_000; // ms for the first sentence's voice, from the reply's arrival
 const NEXT_WAIT = 8_000; // ms for each later sentence's
 const REPLAY_WAIT = 1_500; // ms when saying an old reply again: its files are there or gone
+const SPARE_OFF_WAIT = 60_000; // ms a sentence may take when the spare voice is off: wait for her own voice
 const POLL_REPLY = 1_000;
 const REPLY_TIMEOUT = 120_000;
 const RESUME_WITHIN = 3 * 60_000; // a reply still due when the page opens is waited for if this recent
@@ -78,6 +81,7 @@ class TalkStore {
     notice: null,
     needsTap: false,
     voiceOn: true,
+    spareVoiceOn: true,
     subtitlesOn: true,
     lang: "zh",
     voiceConfigured,
@@ -141,6 +145,7 @@ class TalkStore {
         loaded: true,
         turns: turns as Turn[],
         voiceOn: settings.voice !== "off",
+        spareVoiceOn: settings.spareVoice !== "off",
         subtitlesOn: settings.subtitles !== "off",
         lang: settings.lang === "ja" ? "ja" : "zh",
       });
@@ -208,7 +213,7 @@ class TalkStore {
     const turn = this.state.turns.find((t) => t.id === turnId);
     if (!turn?.segments || this.state.mood === "waiting") return;
     void this.unlock();
-    void this.say(turn, REPLAY_WAIT);
+    void this.say(turn, REPLAY_WAIT, true);
   }
 
   /** Stop saying the reply. */
@@ -227,6 +232,11 @@ class TalkStore {
     this.set({ voiceOn: on });
     if (!on) stopAudio();
     await api.setSetting({ key: "voice", value: on ? "on" : "off" });
+  }
+
+  async setSpareVoice(on: boolean) {
+    this.set({ spareVoiceOn: on });
+    await api.setSetting({ key: "spareVoice", value: on ? "on" : "off" });
   }
 
   async setSubtitles(on: boolean) {
@@ -249,12 +259,16 @@ class TalkStore {
 
   // ----- saying a reply -----
 
-  private async say(turn: Turn, firstWait: number) {
+  private async say(turn: Turn, firstWait: number, replay = false) {
     const segments = turn.segments ?? [];
     const live = this.begin();
-    const voiceOf = replyVoice(turn.id, segments, live);
+    const spareOn = this.state.spareVoiceOn;
+    const voiceOf = replyVoice(turn.id, segments, live, spareOn);
+    // With the spare voice off, a fresh reply waits for her own voice instead
+    // of falling back; a replay keeps its short wait, its files are there or gone.
+    const waitFor = (wait: number) => (spareOn || replay ? wait : Math.max(wait, SPARE_OFF_WAIT));
     const fetch = (index: number, wait: number) =>
-      this.state.voiceOn && voiceConfigured ? voiceOf(index, wait) : null;
+      this.state.voiceOn && voiceConfigured ? voiceOf(index, waitFor(wait)) : null;
 
     let next = fetch(0, firstWait);
     for (const [index, segment] of segments.entries()) {

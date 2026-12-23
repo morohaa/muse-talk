@@ -28,6 +28,8 @@ export type Strings = {
   voiceHint: string;
   voiceNotSet: string;
   voiceNotSetHint: string;
+  spareVoiceSetting: string;
+  spareVoiceHint: string;
   subtitles: string;
   subtitlesHint: string;
   roomTime: string;
@@ -74,6 +76,8 @@ export const STRINGS: Record<Lang, Strings> = {
     voiceHint: "关掉就只用文字回复。",
     voiceNotSet: "声音还没有设置",
     voiceNotSetHint: "现在只用文字回复。设置好声音后会自动启用朗读。",
+    spareVoiceSetting: "备用语音",
+    spareVoiceHint: "主语音来不及时用备用声音朗读；关掉则等待主语音生成。",
     subtitles: "中文字幕",
     subtitlesHint: "在回复下面显示中文翻译。关掉可以练听力。",
     roomTime: "房间的时间",
@@ -118,6 +122,8 @@ export const STRINGS: Record<Lang, Strings> = {
     voiceHint: "オフにすると、文字だけで返事をします。",
     voiceNotSet: "声はまだ設定されていません",
     voiceNotSetHint: "今は文字だけで返事をします。声を設定すると読み上げが有効になります。",
+    spareVoiceSetting: "予備の声",
+    spareVoiceHint: "本来の声が間に合わないとき、予備の声で読み上げます。オフにすると、本来の声ができるまで待ちます。",
     subtitles: "中文の字幕",
     subtitlesHint: "返事の下に中国語の訳を表示します。オフにすると、聞き取りの練習になります。",
     roomTime: "部屋の時間",

@@ -257,13 +257,26 @@ export function SettingsPanel({
         </div>
       </div>
       {state.voiceConfigured ? (
-        <div className="setting inline">
-          <div>
-            <h3>{t.voice}</h3>
-            <p>{t.voiceHint}</p>
+        <>
+          <div className="setting inline">
+            <div>
+              <h3>{t.voice}</h3>
+              <p>{t.voiceHint}</p>
+            </div>
+            <Switch label={t.voice} checked={state.voiceOn} onClick={() => void talk.setVoice(!state.voiceOn)} />
           </div>
-          <Switch label={t.voice} checked={state.voiceOn} onClick={() => void talk.setVoice(!state.voiceOn)} />
-        </div>
+          <div className="setting inline">
+            <div>
+              <h3>{t.spareVoiceSetting}</h3>
+              <p>{t.spareVoiceHint}</p>
+            </div>
+            <Switch
+              label={t.spareVoiceSetting}
+              checked={state.spareVoiceOn}
+              onClick={() => void talk.setSpareVoice(!state.spareVoiceOn)}
+            />
+          </div>
+        </>
       ) : (
         <div className="setting">
           <h3>{t.voiceNotSet}</h3>

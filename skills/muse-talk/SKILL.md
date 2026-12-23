@@ -123,10 +123,12 @@ Tell the user, briefly:
 - In the Android app, the microphone button lets them talk by voice; the first tap downloads 18 MB for listening.
 - Muse restarts its VM now and then, which stops irodori-cpu. Opening the space after ten minutes without talking starts a small
   task that gets the voice ready (about 20 s). A reply before that, or a sentence whose voice is late, is read in a
-  spare voice (chibi-tts).
+  spare voice (chibi-tts), unless the spare-voice setting is off, in which case it waits for her own voice.
 - They can ask you to change the look, the faces, the voice, or to remember things.
 - The settings switch the interface between Chinese and Japanese and turn the Chinese subtitles off (for listening
-  practice); tapping her name plate opens her profile card.
+  practice); tapping her name plate opens her profile card. The settings also have a spare-voice switch
+  (`spareVoice`, on by default): off means a late sentence waits for her own voice (up to a minute) instead of
+  falling back to chibi-tts, and shows as text only if it still does not come.
 
 ## Update a space
 
