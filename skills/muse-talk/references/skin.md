@@ -13,7 +13,7 @@ an update of muse-talk overwrites it.
 | `scene.tsx`, `assets/` | the background for day, evening and night |
 | `style.ts` | the stylesheet, as a string; the colors are tokens in its first blocks |
 | `icons.tsx` | the icons |
-| `keyboard.ts` | follows the on-screen keyboard through the visual viewport (`--app-height`/`--app-top`/`--bg-width`/`--bg-height`/`--kb-height` on the root, `.keyboard-open` class) |
+| `keyboard.ts` | follows the on-screen keyboard through the visual viewport (`--vv-h`/`--kb-t`/`--portrait-size`/`--stage-top`/`--bg-w`/`--bg-h` on the root, `.kb-open` class) |
 
 A change of colors needs only the tokens in `style.ts`; another background only `assets/` and those tokens.
 
@@ -46,27 +46,27 @@ cannot play until then.
 - Keep all ten faces in the page, one over another, and switch which is shown. Changing one image's `src` flickers.
 - The host draws a rectangular focus frame on text fields. Turn it off on the field, and show the focus on the shape
   around it.
-- Keep the root fixed to the screen (`position: fixed; inset: 0`). The host adds insets around the page, so a root of
-  `100dvh` is taller than the screen, and its top slides under Muse's header. The one exception is the keyboard:
-  `keyboard.ts` sets `--app-height`/`--app-top` from the visual viewport so the root covers the visible space, and
-  `--kb-t` (0 closed to 1 open, from how far the viewport has shrunk) drives the compaction: portrait size, stage
-  spacer, paddings and type sizes are `calc()` interpolations on it in `style.ts`, so the bubble and its subtitle
-  stay whole above the composer and the foreground glides with the keyboard in both directions. Do not compact with
-  binary `.keyboard-open` rules instead — flipping the stage to its compact end state partway through the rise was
-  the jump on opening (closing only looked smooth because the growing viewport drove it); the class remains as a
-  threshold signal for binary needs, toggled in the same frame as the variables. Keep the transition that smooths it:
-  the host WebView delivers visual viewport resizes in steps, not per frame, so the raw interpolation jumps step by
-  step and flashes in both directions. `--kb-t`/`--app-height`/`--app-top` are registered with `@property` and
-  transition on the root (`.kb-smooth`, 220ms ease-out, touch only), smoothing every `calc()` in sync; where
-  `@property` is unsupported, `.kb-fallback` transitions the root's height/top and each compacting element instead.
-  Never stack both — element transitions on top of the variable transition lag and ghost. The background is not
-  part of that animation: its layer is plain `fixed; inset: 0` and may shrink, but the picture is painted at a
-  `background-size` locked to the pixel size recorded with no keyboard up (`--bg-width`/`--bg-height` from
-  `keyboard.ts`, re-recorded only on a width change with no keyboard up), anchored `50% 0`, and the shade's gradient
-  is sized to the locked height too. Viewport units will not hold it still — the host WebView resizes the layout
-  viewport when the keyboard opens, so even `100lvh` changes and the picture is re-cropped; and do not size the layer
-  itself in locked pixels or compensate it with `--app-top`, which in the host pushed the picture out of the visible
-  space entirely. Locked as a drawn size, the picture and its shade stay put while only the foreground glides.
+- Keep the root fixed to the screen (`position: fixed; inset: 0`), its height `var(--vv-h, 100dvh)`. The host adds
+  insets around the page, so a root of `100dvh` is taller than the screen, and its top slides under Muse's header;
+  `--vv-h` from `keyboard.ts` is the visual viewport's height, so with the keyboard up the page ends above it.
+  The keyboard implementation in `keyboard.ts`/`style.ts`/`scene.tsx` is the device-verified one — aligned with the
+  Esdeath space after the template and the two spaces drifted into three variants that took turns flickering on a
+  real phone, and since ported to the Moroha space too. Keep the copies equivalent and do not change it back:
+  `keyboard.ts` computes, on every visual-viewport event, the progress `--kb-t` (0 closed to 1 open, over a full
+  keyboard's roughly 40% of the screen height), the portrait size `--portrait-size` and the stage's top spacer
+  `--stage-top`, all in pixels on the root; the three variables are `@property`-registered and transition 220ms on
+  the root, and the compacting elements (stage, portrait, speech, bubble, composer) carry 160ms transitions of
+  their own as the fallback where `@property` is unsupported. Both transition layers stay: the host WebView
+  delivers visual viewport resizes in steps, not per frame, so without smoothing the interpolation jumps step by
+  step and flashes in both directions — and dropping either layer, switching to stylesheet `calc()` interpolation,
+  rAF-throttling the updates, or compacting with a binary class each brought the flicker or the jump back on device.
+  `.kb-open` is only the threshold signal for the one binary need, forcing the portrait room image: with the
+  keyboard up the viewport's aspect ratio can flip "landscape" and swap the background mid-transition. The
+  background does not take part in the animation: its layer is fixed, sized in locked full-screen pixels
+  (`--bg-w`/`--bg-h` from `keyboard.ts`, re-recorded only on a width change), anchored to the top, and the shade is
+  sized to the locked height too, so the keyboard only crops the picture's lower half and never re-crops it.
+  Viewport units will not hold it still — the host WebView resizes the layout viewport when the keyboard opens, so
+  even `100lvh` changes under it.
 - The phone is the main screen (portrait, about 390 px wide); check that nothing overflows there, and that the text field
   stays above the keyboard and the safe area (`env(safe-area-inset-bottom)`).
 

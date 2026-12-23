@@ -63,22 +63,22 @@ export function useScene() {
 }
 
 export function Room({ scene }: { scene: Scene }) {
-  // Painted as a background, not an <img>: style.ts gives the layer a
-  // background-size locked in pixels (--bg-width/--bg-height from
-  // keyboard.ts), so the picture's drawn size and top anchor never change
-  // when the keyboard opens — the layer only gets shorter and clips it.
-  // Both orientations ride along as custom properties; the stylesheet's
-  // aspect-ratio query picks one, as the <picture> source used to.
+  // Painted as a background, not an <img>: the layer is sized in locked
+  // full-screen pixels (--bg-w/--bg-h from keyboard.ts) and anchored to
+  // the top, so the keyboard only crops its lower half away and never
+  // re-crops the picture. Both orientations ride along as custom
+  // properties; the stylesheet's aspect-ratio query picks one, and
+  // .kb-open forces the portrait one (see style.ts).
   return (
     <div className="room" aria-hidden="true">
       {(Object.keys(ROOMS) as Scene[]).map((name) => (
         <div
           key={name}
-          className={`layer${name === scene ? " shown" : ""}`}
+          className={`room-layer${name === scene ? " shown" : ""}`}
           style={
             {
-              "--img-portrait": `url(${ROOMS[name].portrait})`,
-              "--img-landscape": `url(${ROOMS[name].landscape})`,
+              "--room-portrait": `url(${ROOMS[name].portrait})`,
+              "--room-landscape": `url(${ROOMS[name].landscape})`,
             } as CSSProperties
           }
         />

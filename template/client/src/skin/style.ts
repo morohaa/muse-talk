@@ -2,18 +2,19 @@
 // The colors are tokens on .mt, set per scene, so that the first blocks alone
 // can change the whole look.
 export const CSS = `
-/* Registered so they can transition: keyboard.ts writes these from the
-   visual viewport, whose resize events arrive in steps in the host
-   WebView, not per frame — written raw, every calc() below jumps step by
-   step and the stage flashes. As registered properties with a transition
-   on .mt (see the keyboard section at the bottom), each step is smoothed
-   into a glide that tracks the keyboard. Where @property is unsupported
-   the variables still work, just unregistered, and .kb-fallback puts the
-   transition on the elements instead. */
+/* Registered so the keyboard-progress variables themselves can transition:
+   visualViewport resize arrives in steps on some hosts, and the 220ms
+   smoothing turns those steps back into a continuous glide, opening and
+   closing alike. Where @property is unsupported the element transitions
+   below still smooth the same properties. This pairing — registered
+   variables transitioning on the root AND 160ms transitions on the
+   elements — is the device-verified combination (see keyboard.ts); do
+   not drop either layer. */
 @property --kb-t { syntax: "<number>"; inherits: true; initial-value: 0; }
-@property --app-height { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --app-top { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --portrait-size { syntax: "<length>"; inherits: true; initial-value: 200px; }
+@property --stage-top { syntax: "<length>"; inherits: true; initial-value: 100px; }
 .mt {
+  transition: --kb-t 220ms ease, --portrait-size 220ms ease, --stage-top 220ms ease;
   --text: #f4f5fb;
   --muted: rgba(236, 239, 250, 0.72);
   --glass: rgba(14, 19, 38, 0.55);
@@ -28,37 +29,13 @@ export const CSS = `
   --on-bubble: #1c2233;
   --shade: linear-gradient(rgba(6, 9, 22, 0.5), transparent 26%, transparent 52%, rgba(6, 9, 22, 0.82));
   --base: #0b1024;
-  /* Keyboard progress, 0 closed to 1 open, written by keyboard.ts from the
-     visual viewport as the keyboard moves. Every compacting size below is
-     a calc() interpolation on it, so opening and closing glide
-     symmetrically; nothing flips at a threshold. The viewport's events
-     arrive in steps, so the glide itself is the --kb-t transition on .mt
-     (registered above), not the event rate. --app-height/--app-top get
-     the same treatment, or the root's own height would step under the
-     smoothed foreground. The defaults here only cover the moment before
-     keyboard.ts first writes them (it does so before first paint). */
-  --kb-t: 0;
-  --app-height: 100dvh;
-  --app-top: 0px;
-  /* The portrait's size, interpolated between its resting clamp
-     (110px..280px, 56vw / 34% of the visible height) and its keyboard
-     clamp (64px..120px, 30vw / 18%). On the root, not the portrait, so
-     the stage's spacer row can reckon with it too. */
-  --portrait-size: clamp(
-    calc(110px - 46px * var(--kb-t)),
-    min(calc(56vw - 26vw * var(--kb-t)), calc(var(--app-height, 100dvh) * (0.34 - 0.16 * var(--kb-t)))),
-    calc(280px - 160px * var(--kb-t))
-  );
-
   /* Fixed to the screen: the host adds its own insets around the page, so a
-     page as tall as the viewport would slide under its header. When the
-     keyboard opens, keyboard.ts sets --app-height/--app-top from the visual
-     viewport, so the root covers exactly the visible space instead of
-     sliding under the keyboard; without them it is the whole screen. */
+     page as tall as the viewport would slide under its header. */
   position: fixed;
   inset: 0;
-  top: var(--app-top, 0px);
-  height: var(--app-height, auto);
+  /* Exactly the visual viewport: with the keyboard up, the page ends above
+     it instead of sliding underneath (see keyboard.ts). */
+  height: var(--vv-h, 100dvh);
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   overflow: hidden;
@@ -123,40 +100,32 @@ export const CSS = `
 }
 
 /* ---------- the room ---------- */
-/* The layer itself is plain fixed inset: 0 and may shrink with the
-   viewport; what is locked is the painting. background-size is the pixel
-   size recorded with no keyboard up (--bg-width/--bg-height, see
-   keyboard.ts), anchored to the top center, so the picture is drawn at
-   exactly the same size and place whatever the keyboard does — a shorter
-   layer only clips its lower part, never re-crops or slides it. (An
-   earlier version sized the layer itself in locked pixels and compensated
-   with --app-top; in the host WebView that pushed the picture out of the
-   visible space entirely, leaving the flat --base color.) The max() pair
-   is object-fit: cover spelled out for the 2:3 portrait art, so the
-   locked size crops instead of stretching; the landscape query swaps in
-   the 3:2 art and its formula. The shade's gradient is likewise sized to
-   the locked height, so it does not compress and darken over the picture
-   when the keyboard opens. The 100vw/100dvh fallbacks cover the first
-   paint, before keyboard.ts writes the lock. It sits first in the root,
-   under the top bar, stage, composer and panels, which paint over it. */
-.room { position: fixed; inset: 0; overflow: hidden; }
-.room .layer, .room .shade { position: absolute; inset: 0; background-repeat: no-repeat; background-position: 50% 0; }
-.room .layer {
-  background-image: var(--img-portrait);
-  background-size: max(var(--bg-width, 100vw), calc(var(--bg-height, 100dvh) * 0.6667)) max(var(--bg-height, 100dvh), calc(var(--bg-width, 100vw) * 1.5));
+/* The background is its own fixed, full-screen layer: it does not follow the
+   keyboard-shrunk page height, so it stays perfectly still while the
+   portrait, bubble and composer animate above it. The shade rides with it,
+   keeping the same dimming as with no keyboard. */
+.room { position: fixed; inset: 0; z-index: 0; }
+/* Drawn at the locked full-screen pixel size, anchored to the top: the
+   keyboard only crops the lower half away, it never re-crops the image. */
+.room-layer {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: var(--bg-w, 100vw); height: var(--bg-h, 100lvh);
   opacity: 0; transition: opacity 1.6s;
+  background-image: var(--room-portrait);
+  background-size: cover;
+  background-position: 50% 0;
+  background-repeat: no-repeat;
 }
-@media (min-aspect-ratio: 1/1) {
-  .room .layer {
-    background-image: var(--img-landscape);
-    background-size: max(var(--bg-width, 100vw), calc(var(--bg-height, 100dvh) * 1.5)) max(var(--bg-height, 100dvh), calc(var(--bg-width, 100vw) * 0.6667));
-  }
-}
-.room .layer.shown { opacity: 1; }
-.room .shade { background-image: var(--shade); background-size: 100% var(--bg-height, 100dvh); }
+@media (min-aspect-ratio: 1/1) { .room-layer { background-image: var(--room-landscape); } }
+/* With the keyboard up the viewport can turn "landscape" by aspect ratio;
+   the room must not swap to the landscape image mid-transition. */
+.kb-open .room-layer { background-image: var(--room-portrait); }
+.room-layer.shown { opacity: 1; }
+/* The shade gradient is sized to the locked height too, not the keyboard's. */
+.room .shade { position: absolute; top: 0; left: 0; right: 0; height: var(--bg-h, 100lvh); background: var(--shade); }
 
 /* ---------- top bar ---------- */
-.topbar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px - 4px * var(--kb-t) + env(safe-area-inset-top)) 16px calc(8px - 4px * var(--kb-t)); }
+.topbar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; }
 .who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 18px 5px 5px; border-radius: 999px; text-align: left; }
 .who img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
 .who > div { min-width: 0; }
@@ -172,26 +141,11 @@ export const CSS = `
 
 /* ---------- the stage ---------- */
 /* The rows do not depend on what is in them, so the face never moves. The
-   top spacer is the smaller share of the leftover height, so the portrait
-   and bubble sit a little above center and the bubble keeps the rest for
-   long lines. The spacer is a length, not an fr share — fr cannot be
-   interpolated in calc() — reckoned from the visible height minus the
-   portrait and the bars around the stage (~184px: top bar, composer and
-   the stage's own bottom padding), at 22.7% resting (the old 2.5fr of
-   11fr) easing to 16.7% with the keyboard up (0.2fr of 1.2fr, a sliver:
-   at a larger share a two-line line plus a two-line subtitle ended up a
-   line short, sliding under the composer). The stage's bottom padding is
-   the guaranteed gap between bubble and composer, 52px resting, 14px
-   with the keyboard up. */
-.stage {
-  position: relative; isolation: isolate; display: grid; justify-items: center;
-  grid-template-rows: minmax(0, calc(max(0px, var(--app-height, 100dvh) - var(--portrait-size) - 184px) * (0.227 - 0.06 * var(--kb-t)))) auto minmax(0, 1fr);
-  padding: 0 20px calc(52px - 38px * var(--kb-t));
-}
-/* Sized by --portrait-size (see .mt), which follows the keyboard through
-   the smoothed --kb-t; no transition of its own in .kb-smooth mode, or it
-   would lag the variable and ghost (the fallback adds one — see below). */
-.portrait { grid-row: 2; position: relative; width: var(--portrait-size); height: var(--portrait-size); padding: 6px; border-radius: 50%; background: var(--rim); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); }
+   top spacer arrives as --stage-top pixels from keyboard.ts (the old fr
+   rows, computed there so it can interpolate with the keyboard). */
+.stage { position: relative; z-index: 1; isolation: isolate; display: grid; grid-template-rows: minmax(0, var(--stage-top, 18dvh)) auto minmax(0, 1fr); justify-items: center; padding: 0 20px calc(52px - 42px * var(--kb-t, 0)); transition: padding 160ms ease; }
+.portrait { --size: var(--portrait-size, clamp(110px, min(56vw, calc(var(--vv-h, 100dvh) * 0.34)), 280px)); grid-row: 2; position: relative; width: var(--size); height: var(--size); padding: 6px; border-radius: 50%; background: var(--rim); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); transition: width 160ms ease, height 160ms ease; }
+
 .halo { position: absolute; inset: -24%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--halo) 40%, transparent 70%); opacity: calc(0.3 + var(--level, 0) * 0.7); transform: scale(calc(0.94 + var(--level, 0) * 0.16)); }
 .is-waiting .halo { animation: think 2.4s ease-in-out infinite; }
 @keyframes think { 50% { opacity: 0.75; transform: scale(1.04); } }
@@ -200,24 +154,19 @@ export const CSS = `
 .faces img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0s 0.22s; }
 .faces img.shown { z-index: 1; opacity: 1; transition: opacity 0.22s; }
 
-.speech { grid-row: 3; display: flex; justify-content: center; width: 100%; min-height: 0; padding-top: calc(24px - 14px * var(--kb-t)); }
+.speech { grid-row: 3; display: flex; justify-content: center; width: 100%; min-height: 0; padding-top: calc(24px - 14px * var(--kb-t, 0)); transition: padding 160ms ease; }
 .bubble {
-  position: relative; display: grid; grid-template-rows: minmax(0, 1fr); align-self: flex-start; place-items: center; width: min(100%, 520px);
-  min-height: calc(64px - 20px * var(--kb-t));
-  /* Capped by the row and, as the keyboard rises, by a shrinking share of
-     the visible height (38% fully open); longer lines scroll inside
-     (.bubble-text) instead of spilling behind the composer. */
-  max-height: min(100%, calc(var(--app-height, 100dvh) * (1 - 0.62 * var(--kb-t))));
-  padding: calc(16px - 6px * var(--kb-t)) calc(22px - 6px * var(--kb-t));
-  border-radius: 24px; background: var(--bubble); color: var(--on-bubble); text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22);
+  position: relative; display: grid; align-self: flex-start; place-items: center; width: min(100%, 520px); min-height: 64px; max-height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  padding: calc(16px - 6px * var(--kb-t, 0)) calc(22px - 6px * var(--kb-t, 0)); border-radius: 24px; background: var(--bubble); color: var(--on-bubble); text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22); transition: padding 160ms ease;
 }
 .bubble::before { content: ""; position: absolute; top: -9px; left: calc(50% - 11px); width: 22px; height: 10px; background: var(--bubble); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 /* Scrolls inside the bubble when the row is short (keyboard open, long
    line), instead of spilling past its bottom edge behind the composer. */
 .bubble-text { min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; animation: appear 0.25s ease-out; }
-.bubble p { font-size: calc(17px - 1px * var(--kb-t)); line-height: calc(1.75 - 0.15 * var(--kb-t)); overflow-wrap: anywhere; word-break: auto-phrase; text-wrap: balance; }
+.bubble p { font-size: calc(17px - 2px * var(--kb-t, 0)); line-height: calc(1.75 - 0.15 * var(--kb-t, 0)); overflow-wrap: anywhere; word-break: auto-phrase; text-wrap: balance; }
 /* The Chinese subtitle under a sentence: smaller and fainter, never spoken. */
-.bubble .subtitle { margin-top: calc(4px - 1px * var(--kb-t)); color: color-mix(in srgb, var(--on-bubble) 58%, transparent); font-size: calc(13px - 0.5px * var(--kb-t)); line-height: calc(1.6 - 0.05 * var(--kb-t)); }
+.bubble .subtitle { margin-top: calc(4px - 1px * var(--kb-t, 0)); color: color-mix(in srgb, var(--on-bubble) 58%, transparent); font-size: calc(13.5px - 1px * var(--kb-t, 0)); line-height: calc(1.6 - 0.1 * var(--kb-t, 0)); }
 @keyframes appear { from { opacity: 0; } }
 .dots { display: flex; gap: 7px; }
 .dots i { width: 9px; height: 9px; border-radius: 50%; background: #8a93ab; animation: hop 1.2s ease-in-out infinite; }
@@ -226,7 +175,7 @@ export const CSS = `
 @keyframes hop { 0%, 60%, 100% { opacity: 0.45; } 30% { opacity: 1; transform: translateY(-5px); } }
 
 /* ---------- the composer ---------- */
-.composer { position: relative; z-index: 3; width: 100%; max-width: 668px; margin: 0 auto; padding: 0 14px calc(14px - 4px * var(--kb-t) + env(safe-area-inset-bottom) * (1 - var(--kb-t))); }
+.composer { position: relative; z-index: 3; width: 100%; max-width: 668px; margin: 0 auto; padding: 0 14px calc(14px - 6px * var(--kb-t, 0) + env(safe-area-inset-bottom)); transition: padding 160ms ease; }
 .messages { position: absolute; right: 14px; bottom: 100%; left: 14px; display: flex; justify-content: center; padding-bottom: 10px; pointer-events: none; }
 .messages > * { pointer-events: auto; animation: appear 0.25s ease-out; }
 .messages .said { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -247,36 +196,12 @@ export const CSS = `
 .mic.is-listening { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); animation: listen 1.8s ease-in-out infinite; }
 @keyframes listen { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent); } }
 
-/* ---------- keyboard open ---------- */
-/* There are no .keyboard-open layout rules: compaction is the --kb-t
-   interpolation spread through the rules above (top bar, stage, portrait,
-   bubble, composer), so the foreground moves with the keyboard instead of
-   jumping to its compact end state partway through the rise. The class
-   remains on the root as a threshold signal for binary needs only.
-   The animation is the transition here. The host WebView delivers visual
-   viewport resizes in steps, so without it the interpolation jumps step
-   by step — opening and closing both, with a flash as the stage relayouts
-   each step. In .kb-smooth mode (keyboard.ts found @property support) the
-   registered variables themselves transition, smoothing every calc() at
-   once and in sync; 220ms ease-out tracks the keyboard's own rise, each
-   new step retargeting the glide. Without @property (.kb-fallback) an
-   unregistered variable cannot interpolate — it would flip halfway — so
-   the transition goes on the root's height/top and on each compacting
-   element instead. The two modes never stack: element transitions on top
-   of the variable transition lag and ghost. Touch only: a desktop window
-   resize should stay instant. The mode class is added after keyboard.ts
-   has written the variables once, so first layout does not animate. */
-@media (pointer: coarse) {
-  .mt.kb-smooth { transition: --kb-t 220ms ease-out, --app-height 220ms ease-out, --app-top 220ms ease-out; }
-  .mt.kb-fallback { transition: height 220ms ease-out, top 220ms ease-out; }
-  .mt.kb-fallback .topbar { transition: padding 220ms ease-out; }
-  .mt.kb-fallback .stage { transition: grid-template-rows 220ms ease-out, padding 220ms ease-out; }
-  .mt.kb-fallback .portrait { transition: width 220ms ease-out, height 220ms ease-out; }
-  .mt.kb-fallback .speech { transition: padding-top 220ms ease-out; }
-  .mt.kb-fallback .bubble { transition: min-height 220ms ease-out, max-height 220ms ease-out, padding 220ms ease-out; }
-  .mt.kb-fallback .bubble p, .mt.kb-fallback .bubble .subtitle { transition: font-size 220ms ease-out, line-height 220ms ease-out, margin-top 220ms ease-out; }
-  .mt.kb-fallback .composer { transition: padding 220ms ease-out; }
-}
+/* Keyboard layout is continuous, not a binary class: keyboard.ts sets
+   --kb-t (0 = no keyboard, 1 = fully up) plus --stage-top/--portrait-size
+   in pixels from the visual viewport on every resize, and the rules above
+   interpolate with calc(). The foreground therefore rides the keyboard's
+   own animation frame by frame, opening and closing alike, instead of a
+   class flipping mid-rise and a transition chasing it. */
 
 /* ---------- panels ---------- */
 .scrim { position: absolute; inset: 0; z-index: 1; }

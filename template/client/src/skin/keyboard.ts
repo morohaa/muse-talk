@@ -1,148 +1,96 @@
 // The on-screen keyboard, followed through the visual viewport.
 //
-// The root is fixed to the screen, so it does not shrink when the keyboard
-// opens: the visual viewport does, and the browser pans it instead, which
-// used to leave the bubble half hidden behind the composer and made the
-// portrait jump. This hook writes the visible height and offset to CSS
-// variables on the root (--app-height, --app-top, --kb-height) so the layout
-// is computed from the space actually visible. Compaction is continuous,
-// not a class flip: --kb-t is the keyboard's progress, 0 with no keyboard
-// to 1 fully open, and style.ts interpolates the portrait size, spacings
-// and type sizes with it, so the foreground glides in step with the
-// keyboard in both directions. (A binary .keyboard-open compacting the
-// stage in one frame, partway through the rise, was the visible jump on
-// opening; closing looked smooth only because the growing viewport drove
-// it. The class is still toggled, in the same frame as the variables, as
-// a threshold signal for anything that truly is binary.) The animation
-// is a CSS transition, and it has to be: the host WebView delivers visual
-// viewport resizes in steps, not per frame, so the raw interpolation
-// jumps step by step and flashes. Where @property is supported the
-// registered variables transition on the root (.kb-smooth in style.ts),
-// smoothing every calc() in sync; elsewhere the elements transition
-// instead (.kb-fallback). Never both — stacked transitions lag and ghost.
+// This is the device-verified implementation, aligned with the Esdeath
+// space (and since ported to the Moroha space): after several rounds of
+// flicker on a real phone, this exact combination is the one that held —
+// JS computes the keyboard progress, the portrait size and the stage's top
+// spacer as pixel variables on every visual-viewport event, the three
+// variables are @property-registered and transition 220ms on the root, and
+// the elements carry a 160ms transition of their own as the fallback where
+// @property is unsupported. Do not "simplify" it back to calc()
+// interpolation in the stylesheet, a binary compact class, rAF-throttled
+// updates, or one transition layer instead of both: each of those was
+// tried in one of the three copies (template and the two spaces drifted
+// apart) and each flickered or jumped on device in one direction or the
+// other. The copies must stay equivalent; change them together.
 //
-// The room background's painting is locked in pixels (--bg-width,
-// --bg-height): the size recorded with no keyboard up, never updated while
-// one is, used as the background-size in style.ts. Viewport units cannot
-// do this — the host WebView resizes the layout viewport when the keyboard
-// opens, so even 100lvh changes under it and the picture is re-cropped
-// (the moon and the window frame jump). Locked as a drawn size anchored
-// to the top, the picture never re-crops or slides; a shorter layer only
-// clips its lower part. The lock is re-recorded only when the
-// geometry really changes with no keyboard up: a width change (rotation,
-// split screen), or a taller viewport than the one recorded (the page
-// loaded with browser chrome showing, since scrolled away). A width change
-// that arrives while the viewport is keyboard-short is not trusted — hosts
-// do that too — and is picked up once the keyboard closes.
-import { useLayoutEffect, useState, type RefObject } from "react";
+// The root is fixed to the screen, so it does not shrink when the keyboard
+// opens: the visual viewport does. --vv-h is the height actually left
+// above the keyboard, so the page ends there and the composer rides on
+// top of the keyboard instead of the bubble sliding underneath it.
+// --kb-t is the keyboard's progress, 0 closed to 1 open, over a full
+// keyboard's roughly 40% of the screen height; style.ts interpolates the
+// paddings and type sizes with it, while --portrait-size and --stage-top
+// arrive already computed in pixels. The .kb-open class is the threshold
+// signal for the one binary need — forcing the portrait room image,
+// because with the keyboard up the viewport's aspect ratio can flip
+// "landscape" and swap the background mid-transition — and it toggles in
+// the same frame as the variables, with the state copy keeping it in
+// React's className so re-renders keep it.
+//
+// The room background is locked at the full-screen pixel size
+// (--bg-w/--bg-h): viewport units (even lvh) shrink with the keyboard in
+// this host, which re-cropped the room image. Only a width change
+// (rotation) re-records it; a taller height at the same width (keyboard
+// closing after a rotated start) raises it, never the keyboard opening.
+import { useEffect, useState, type RefObject } from "react";
 
-/** A viewport shorter than this much is a keyboard, not browser chrome. */
-const KEYBOARD_MIN = 120;
-/**
- * A fully open keyboard's height as a share of the full height, for
- * --kb-t. A taller panel (emoji, clipboard) saturates the progress at 1
- * partway up — the stage is already compact and the shrinking viewport
- * does the rest — and a shorter one compacts partway, which is all the
- * room it takes needs.
- */
-const KEYBOARD_SHARE = 0.38;
-
-export function useKeyboardViewport(root: RefObject<HTMLElement | null>): {
-  open: boolean;
-  /** True where @property can smooth the variables; null until known. */
-  smooth: boolean | null;
-} {
+export function useKeyboardViewport(root: RefObject<HTMLElement | null>): { open: boolean } {
   const [open, setOpen] = useState(false);
-  const [smooth, setSmooth] = useState<boolean | null>(null);
 
-  // Layout effect, not effect: the variables are written before first
-  // paint, so the root never shows its pre-keyboard default height, and
-  // the mode class lands after that first write — first layout does not
-  // animate in from the defaults.
-  useLayoutEffect(() => {
-    const element = root.current;
-    const viewport = window.visualViewport;
-    if (!element) return;
-    if (!viewport) {
-      // No visual viewport to follow: pin the height to the root's own
-      // box so the 100dvh default in style.ts cannot overshoot the host's
-      // insets, and take the element-transition fallback.
-      element.style.setProperty("--app-height", `${element.clientHeight}px`);
-      setSmooth(false);
-      return;
-    }
-    setSmooth(typeof CSS !== "undefined" && "registerProperty" in CSS);
-    const coarse = window.matchMedia("(pointer: coarse)");
-    let frame = 0;
-    // The tallest visible height at the current width: the height with no
-    // keyboard. A width change is a rotation, so the baseline starts over —
-    // but only one seen with no keyboard up (see below).
-    let baseline = viewport.height;
-    let width = viewport.width;
-    // The background's locked pixel size, recorded from the first layout,
-    // which has no keyboard up.
-    let bgWidth = viewport.width;
-    let bgHeight = viewport.height;
-
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = root.current;
+    if (!vv || !el) return;
+    let baseHeight = vv.height;
+    let baseWidth = vv.width;
+    let bgWidth = vv.width;
+    let bgHeight = vv.height;
     const apply = () => {
-      frame = 0;
-      // A pinch zoom also shrinks the visual viewport; leave the layout be.
-      if (viewport.scale > 1.01) return;
-      const keyboardShort = coarse.matches && baseline - viewport.height > KEYBOARD_MIN;
-      if (Math.abs(viewport.width - width) > 1 && !keyboardShort) {
-        // Rotation or split screen with no keyboard up: start over and
-        // re-record the background at the new geometry.
-        width = viewport.width;
-        baseline = viewport.height;
-        bgWidth = viewport.width;
-        bgHeight = viewport.height;
+      if (Math.abs(vv.width - baseWidth) > 1) {
+        baseWidth = vv.width;
+        baseHeight = vv.height;
+        bgWidth = vv.width;
+        bgHeight = vv.height;
       }
-      // Only a touch screen has a keyboard to allow for; elsewhere the
-      // baseline simply tracks the window, so a desktop resize is not
-      // mistaken for one and the background follows the window as before.
-      baseline = coarse.matches ? Math.max(baseline, viewport.height) : viewport.height;
-      if (!coarse.matches) {
-        bgWidth = viewport.width;
-        bgHeight = viewport.height;
-      } else if (!keyboardShort && viewport.height > bgHeight + 1) {
-        // Taller than recorded with no keyboard up (chrome scrolled away,
-        // or the page loaded keyboard-short): the lock grows to the true
-        // full height. It never shrinks while a keyboard is up.
-        bgWidth = viewport.width;
-        bgHeight = viewport.height;
-      }
-      const keyboard = Math.max(0, baseline - viewport.height);
-      element.style.setProperty("--app-height", `${viewport.height}px`);
-      element.style.setProperty("--app-top", `${viewport.offsetTop}px`);
-      element.style.setProperty("--bg-width", `${bgWidth}px`);
-      element.style.setProperty("--bg-height", `${bgHeight}px`);
-      element.style.setProperty("--kb-height", `${keyboard}px`);
-      const progress = coarse.matches
-        ? Math.min(1, keyboard / (baseline * KEYBOARD_SHARE))
-        : 0;
-      element.style.setProperty("--kb-t", `${progress}`);
-      // The class lands in this same frame as the variables above, not a
-      // render later: a frame with the shrunken height but the uncompacted
-      // stage (or the reverse) showed as a flash of doubled portrait and
-      // bubble. The state still follows, so React's own className agrees
-      // and later renders keep the class.
-      const isOpen = coarse.matches && keyboard > KEYBOARD_MIN;
-      element.classList.toggle("keyboard-open", isOpen);
+      baseHeight = Math.max(baseHeight, vv.height);
+      bgHeight = Math.max(bgHeight, vv.height);
+      el.style.setProperty("--bg-w", `${bgWidth}px`);
+      el.style.setProperty("--bg-h", `${bgHeight}px`);
+      el.style.setProperty("--vv-h", `${vv.height}px`);
+      // Continuous keyboard progress: the foreground layout interpolates
+      // with --kb-t (see style.ts), so it rides the keyboard's own
+      // rise/fall instead of a binary class flipping mid-animation and a
+      // CSS transition chasing it. A full keyboard covers roughly 40% of
+      // the screen height.
+      const shrink = Math.max(0, baseHeight - vv.height);
+      const t = vv.width <= 820 ? Math.min(1, shrink / (0.4 * baseHeight)) : 0;
+      const clamp = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
+      const big = clamp(110, Math.min(0.56 * vv.width, 0.34 * baseHeight), 280);
+      const small = clamp(76, Math.min(0.3 * vv.width, 0.2 * baseHeight * 0.58), 120);
+      const portrait = big + (small - big) * t;
+      // Top spacer: the old fr rows (2.5/11 of the free height, 0.2/10
+      // with the keyboard up), as pixels so it can interpolate.
+      const stageHeight = vv.height - 68 - 72;
+      const free = Math.max(0, stageHeight - portrait - (52 - 42 * t));
+      const spacer = free * (2.5 / 11 + (0.2 / 10 - 2.5 / 11) * t);
+      el.style.setProperty("--kb-t", t.toFixed(3));
+      el.style.setProperty("--portrait-size", `${portrait.toFixed(1)}px`);
+      el.style.setProperty("--stage-top", `${spacer.toFixed(1)}px`);
+      const isOpen = vv.width <= 820 && baseHeight - vv.height > 120;
+      // Toggle the class in the same frame as the height variables; the
+      // state copy keeps it in React's className so re-renders keep it.
+      el.classList.toggle("kb-open", isOpen);
       setOpen(isOpen);
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(apply);
-    };
-
     apply();
-    viewport.addEventListener("resize", schedule);
-    viewport.addEventListener("scroll", schedule);
+    vv.addEventListener("resize", apply);
+    vv.addEventListener("scroll", apply);
     return () => {
-      if (frame) cancelAnimationFrame(frame);
-      viewport.removeEventListener("resize", schedule);
-      viewport.removeEventListener("scroll", schedule);
+      vv.removeEventListener("resize", apply);
+      vv.removeEventListener("scroll", apply);
     };
   }, [root]);
 
-  return { open, smooth };
+  return { open };
 }
