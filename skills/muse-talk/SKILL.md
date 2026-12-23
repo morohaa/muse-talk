@@ -22,7 +22,8 @@ How it works, so that you can fix it when something goes wrong:
 - Each sentence also carries a Simplified Chinese subtitle (`translation`), shown under the Japanese and never
   spoken. The interface itself switches between Chinese (the default) and Japanese in the settings; replies stay
   Japanese either way. Tapping the name plate at the top left opens the character's profile card, which shows
-  all ten faces as a tappable grid and, when `profile.voiceSample` is set, a playable voice sample.
+  all ten faces as a tappable grid and, when `profile.voiceSample` is set, a playable voice sample
+  with a waveform progress bar the user can tap or drag to scrub.
 - With `voice.irodori.voiceFile` empty or null the space is silent: replies are text, subtitles and faces only,
   with no spare voice and no waiting for voice files. Fill the path in to turn the whole voice flow back on.
 

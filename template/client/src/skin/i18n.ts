@@ -19,6 +19,7 @@ export type Strings = {
   profileVoiceSample: string;
   playSample: string;
   pauseSample: string;
+  seekSample: string;
   emotions: Record<Emotion, string>;
   logEmpty: string;
   replyMissing: string;
@@ -78,6 +79,7 @@ export const STRINGS: Record<Lang, Strings> = {
     profileVoiceSample: "音色预览",
     playSample: "播放音色预览",
     pauseSample: "暂停音色预览",
+    seekSample: "音色预览播放位置，可拖动",
     emotions: {
       neutral: "平静",
       happy: "开心",
@@ -146,6 +148,7 @@ export const STRINGS: Record<Lang, Strings> = {
     profileVoiceSample: "声のサンプル",
     playSample: "声のサンプルを聞く",
     pauseSample: "声のサンプルを止める",
+    seekSample: "声のサンプルの再生位置（ドラッグできます）",
     emotions: {
       neutral: "ふつう",
       happy: "うれしい",

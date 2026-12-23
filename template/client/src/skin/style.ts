@@ -253,8 +253,11 @@ export const CSS = `
 .face-large figcaption { color: var(--muted); font-size: 13px; font-weight: 700; }
 .voice-sample { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .voice-sample-play { flex: none; background: var(--accent); color: var(--on-accent); }
-.voice-sample-track { flex: 1; height: 6px; border-radius: 999px; background: var(--fill); overflow: hidden; }
-.voice-sample-track > div { height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.25s linear; }
+.voice-sample-track { flex: 1; height: 6px; border-radius: 999px; background: var(--fill); overflow: hidden; cursor: pointer; touch-action: none; }
+.voice-sample-track > div { height: 100%; border-radius: inherit; background: var(--accent); }
+.voice-wave { flex: 1; display: flex; align-items: center; gap: 2px; height: 40px; padding: 4px 2px; cursor: pointer; touch-action: none; }
+.voice-wave span { flex: 1; min-width: 2px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.voice-wave span.is-played { background: var(--accent); }
 .voice-sample-time { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .switch { position: relative; width: 52px; height: 32px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 40%, transparent); transition: background 0.2s; }
 .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); transition: transform 0.2s; }

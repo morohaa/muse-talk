@@ -1,7 +1,14 @@
 // The panels: her profile card, the conversation so far, what the character
 // remembers, and the settings. A sheet from the bottom on a phone, a card at
 // the side on a wide screen. All words follow the interface language.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { character, EMOTIONS, type Emotion } from "../../../server/src/talk";
 import { api } from "../api";
 import { FACES, faceOf } from "../core/faces";
@@ -83,17 +90,79 @@ function formatTime(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+const WAVE_BARS = 64;
+
+/** Peak amplitude per bar, normalized to 0..1 (with a floor so silence
+ * still shows a stub). Decodes the sample once with WebAudio; the context
+ * is closed as soon as the peaks are out. */
+async function waveformPeaks(src: string): Promise<{ peaks: number[]; duration: number }> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(`voice sample fetch ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  const Ctor =
+    window.AudioContext ??
+    (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) throw new Error("no AudioContext");
+  const ctx = new Ctor();
+  try {
+    const buffer = await ctx.decodeAudioData(bytes);
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
+      buffer.getChannelData(i),
+    );
+    const per = Math.max(1, Math.floor(buffer.length / WAVE_BARS));
+    const peaks = Array.from({ length: WAVE_BARS }, (_, bar) => {
+      let peak = 0;
+      const start = bar * per;
+      const end = Math.min(buffer.length, start + per);
+      // Stride through long buckets; a sample is seconds, not minutes.
+      const step = Math.max(1, Math.floor((end - start) / 512));
+      for (let i = start; i < end; i += step) {
+        for (const data of channels) peak = Math.max(peak, Math.abs(data[i] ?? 0));
+      }
+      return peak;
+    });
+    const top = Math.max(...peaks, 0.01);
+    return { peaks: peaks.map((p) => Math.max(0.08, p / top)), duration: buffer.duration };
+  } finally {
+    void ctx.close().catch(() => {});
+  }
+}
+
 /** Plays the voice sample named by profile.voiceSample in character.json.
  * The file lives under client/src/ (e.g. character/voice-sample.wav);
- * build.mjs copies it into dist/assets/, so the page fetches it from there. */
+ * build.mjs copies it into dist/assets/, so the page fetches it from there.
+ * Progress is a waveform: tap or drag (touch included) to scrub. If the
+ * sample cannot be decoded, the same scrubbing drives a plain track. */
 function VoiceSample({ lang, path }: { lang: Lang; path: string }) {
   const t = STRINGS[lang];
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [peaks, setPeaks] = useState<number[] | null>(null);
+  const [scrub, setScrub] = useState<number | null>(null); // 0..1 while dragging
+  const scrubbing = useRef(false);
   const src = new URL(`./assets/${path.split("/").at(-1)}`, self.location.href).href;
+
   useEffect(() => () => audio.current?.pause(), []);
+  useEffect(() => {
+    let live = true;
+    waveformPeaks(src).then(
+      ({ peaks: next, duration: decoded }) => {
+        if (!live) return;
+        setPeaks(next);
+        setDuration((old) => old || decoded);
+      },
+      () => {}, // decode failed: keep the plain track below
+    );
+    return () => {
+      live = false;
+    };
+  }, [src]);
+
+  const shown = scrub !== null && duration ? scrub * duration : now;
+  const ratio = duration ? Math.min(1, shown / duration) : 0;
+
   function toggle() {
     const el = audio.current;
     if (!el) return;
@@ -104,6 +173,63 @@ function VoiceSample({ lang, path }: { lang: Lang; path: string }) {
       void el.play().catch(() => setPlaying(false));
     }
   }
+
+  function ratioAt(e: { clientX: number; currentTarget: HTMLElement }): number {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+  }
+  function seekTo(next: number) {
+    const el = audio.current;
+    if (!el || !duration) return;
+    el.currentTime = next * duration;
+    setNow(el.currentTime);
+  }
+  const scrubHandlers = {
+    onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      scrubbing.current = true;
+      const next = ratioAt(e);
+      setScrub(next);
+      seekTo(next);
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!scrubbing.current) return;
+      const next = ratioAt(e);
+      setScrub(next);
+      seekTo(next); // live scrub: hear it move under the finger
+    },
+    onPointerUp: (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!scrubbing.current) return;
+      scrubbing.current = false;
+      seekTo(ratioAt(e));
+      setScrub(null);
+    },
+    onPointerCancel: () => {
+      scrubbing.current = false;
+      setScrub(null);
+    },
+    onKeyDown: (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (!duration) return;
+      const step = e.shiftKey ? 10 : 5;
+      if (e.key === "ArrowRight") seekTo(Math.min(1, ratio + step / duration));
+      else if (e.key === "ArrowLeft") seekTo(Math.max(0, ratio - step / duration));
+      else if (e.key === "Home") seekTo(0);
+      else if (e.key === "End") seekTo(1);
+      else return;
+      e.preventDefault();
+    },
+  };
+  const sliderProps = {
+    role: "slider" as const,
+    tabIndex: 0,
+    "aria-label": t.seekSample,
+    "aria-valuemin": 0,
+    "aria-valuemax": Math.round(duration),
+    "aria-valuenow": Math.round(shown),
+    "aria-valuetext": `${formatTime(shown)} / ${formatTime(duration)}`,
+    ...scrubHandlers,
+  };
+
   return (
     <div className="profile-row">
       <h4>{t.profileVoiceSample}</h4>
@@ -116,11 +242,23 @@ function VoiceSample({ lang, path }: { lang: Lang; path: string }) {
         >
           {playing ? ICONS.pause : ICONS.play}
         </button>
-        <div className="voice-sample-track" aria-hidden="true">
-          <div style={{ width: duration ? `${Math.min(100, (now / duration) * 100)}%` : "0%" }} />
-        </div>
+        {peaks ? (
+          <div className="voice-wave" {...sliderProps}>
+            {peaks.map((peak, i) => (
+              <span
+                key={i}
+                className={(i + 0.5) / peaks.length <= ratio ? "is-played" : undefined}
+                style={{ height: `${Math.round(peak * 100)}%` }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="voice-sample-track" {...sliderProps}>
+            <div style={{ width: `${ratio * 100}%` }} />
+          </div>
+        )}
         <span className="voice-sample-time">
-          {formatTime(now)} / {formatTime(duration)}
+          {formatTime(shown)} / {formatTime(duration)}
         </span>
         <audio
           ref={audio}
@@ -132,7 +270,9 @@ function VoiceSample({ lang, path }: { lang: Lang; path: string }) {
             setPlaying(false);
             setNow(0);
           }}
-          onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            if (!scrubbing.current) setNow(e.currentTarget.currentTime);
+          }}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         />
       </div>
