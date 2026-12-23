@@ -177,11 +177,18 @@ export const CSS = `
    the bubble row keeps the rest. Everything transitions, so opening and
    closing the keyboard glide instead of jumping. */
 .mt.keyboard-open .topbar { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 4px; }
-.mt.keyboard-open .stage { grid-template-rows: minmax(0, 0.6fr) auto minmax(0, 1fr); padding-bottom: 12px; }
-.mt.keyboard-open .portrait { --size: clamp(72px, min(34vw, calc(var(--app-height, 100dvh) * 0.22)), 150px); }
-.mt.keyboard-open .speech { padding-top: 14px; }
-.mt.keyboard-open .bubble { min-height: 48px; padding: 12px 18px; }
-.mt.keyboard-open .bubble p { font-size: 16px; line-height: 1.65; }
+/* The spacer row keeps only a sliver of the leftover height: at 0.6fr it
+   still took over a third of it, and a two-line line plus a two-line
+   subtitle ended up a line short, sliding under the composer. The stage's
+   bottom padding is the guaranteed gap between bubble and composer. */
+.mt.keyboard-open .stage { grid-template-rows: minmax(0, 0.2fr) auto minmax(0, 1fr); padding-bottom: 14px; }
+.mt.keyboard-open .portrait { --size: clamp(64px, min(30vw, calc(var(--app-height, 100dvh) * 0.18)), 120px); }
+.mt.keyboard-open .speech { padding-top: 10px; }
+/* Capped by the row and by a share of the visible height, whichever is
+   smaller; longer lines scroll inside (.bubble-text) instead of spilling. */
+.mt.keyboard-open .bubble { min-height: 44px; max-height: min(100%, calc(var(--app-height, 100dvh) * 0.38)); padding: 10px 16px; }
+.mt.keyboard-open .bubble p { font-size: 16px; line-height: 1.6; }
+.mt.keyboard-open .bubble .subtitle { margin-top: 3px; font-size: 12.5px; line-height: 1.55; }
 .mt.keyboard-open .composer { padding-bottom: 10px; }
 
 /* ---------- panels ---------- */
