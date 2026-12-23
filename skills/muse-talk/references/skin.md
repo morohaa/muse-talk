@@ -13,6 +13,7 @@ an update of muse-talk overwrites it.
 | `scene.tsx`, `assets/` | the background for day, evening and night |
 | `style.ts` | the stylesheet, as a string; the colors are tokens in its first blocks |
 | `icons.tsx` | the icons |
+| `keyboard.ts` | follows the on-screen keyboard through the visual viewport (`--app-height`/`--app-top`/`--kb-height` on the root, `.keyboard-open` class) |
 
 A change of colors needs only the tokens in `style.ts`; another background only `assets/` and those tokens.
 
@@ -46,7 +47,10 @@ cannot play until then.
 - The host draws a rectangular focus frame on text fields. Turn it off on the field, and show the focus on the shape
   around it.
 - Keep the root fixed to the screen (`position: fixed; inset: 0`). The host adds insets around the page, so a root of
-  `100dvh` is taller than the screen, and its top slides under Muse's header.
+  `100dvh` is taller than the screen, and its top slides under Muse's header. The one exception is the keyboard:
+  `keyboard.ts` sets `--app-height`/`--app-top` from the visual viewport so the root covers the visible space, and the
+  `.keyboard-open` rules compact the stage (smaller portrait, less spacer) with transitions, so the bubble and its
+  subtitle stay whole above the composer instead of sliding under it.
 - The phone is the main screen (portrait, about 390 px wide); check that nothing overflows there, and that the text field
   stays above the keyboard and the safe area (`env(safe-area-inset-bottom)`).
 

@@ -4,13 +4,14 @@
 //
 // This folder is the whole look, and the part to change for a new one. What it
 // may use of the rest is listed in skills/muse-talk/references/skin.md.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { character } from "../../../server/src/talk";
 import { faceOf } from "../core/faces";
 import { useEars } from "../core/ears";
 import { talk, useTalk, type Status } from "../core/talk";
 import { Composer } from "./Composer";
 import { ICONS } from "./icons";
+import { useKeyboardViewport } from "./keyboard";
 import { STRINGS } from "./i18n";
 import { LogPanel, MemoryPanel, ProfilePanel, SettingsPanel } from "./panels";
 import { Room, useScene } from "./scene";
@@ -41,6 +42,8 @@ export function Skin() {
               ? "warming"
               : "idle";
   const { scene, choice, choose } = useScene();
+  const root = useRef<HTMLDivElement | null>(null);
+  const keyboardOpen = useKeyboardViewport(root);
   const [panel, setPanel] = useState<PanelName | null>(null);
   const t = STRINGS[state.lang];
   const close = useCallback(() => setPanel(null), []);
@@ -51,7 +54,11 @@ export function Skin() {
   }, []);
 
   return (
-    <div className={`mt scene-${scene} ${panel ? "has-panel" : ""}`} lang={state.lang === "ja" ? "ja" : "zh-CN"}>
+    <div
+      ref={root}
+      className={`mt scene-${scene} ${panel ? "has-panel" : ""} ${keyboardOpen ? "keyboard-open" : ""}`}
+      lang={state.lang === "ja" ? "ja" : "zh-CN"}
+    >
       <style>{CSS}</style>
       <Room scene={scene} />
 

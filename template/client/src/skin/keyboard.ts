@@ -1,0 +1,61 @@
+// The on-screen keyboard, followed through the visual viewport.
+//
+// The root is fixed to the screen, so it does not shrink when the keyboard
+// opens: the visual viewport does, and the browser pans it instead, which
+// used to leave the bubble half hidden behind the composer and made the
+// portrait jump. This hook writes the visible height and offset to CSS
+// variables on the root (--app-height, --app-top, --kb-height) so the layout
+// is computed from the space actually visible, and reports whether the
+// keyboard is open so the skin can compact itself (the .keyboard-open rules
+// in style.ts). Updates are throttled to one per frame; the CSS transitions
+// smooth whatever steps the browser reports.
+import { useEffect, useState, type RefObject } from "react";
+
+/** A viewport shorter than this much is a keyboard, not browser chrome. */
+const KEYBOARD_MIN = 120;
+
+export function useKeyboardViewport(root: RefObject<HTMLElement | null>): boolean {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const element = root.current;
+    const viewport = window.visualViewport;
+    if (!element || !viewport) return;
+    const coarse = window.matchMedia("(pointer: coarse)");
+    let frame = 0;
+    // The tallest visible height at the current width: the height with no
+    // keyboard. A width change is a rotation, so the baseline starts over.
+    let baseline = viewport.height;
+    let width = viewport.width;
+
+    const apply = () => {
+      frame = 0;
+      // A pinch zoom also shrinks the visual viewport; leave the layout be.
+      if (viewport.scale > 1.01) return;
+      if (Math.abs(viewport.width - width) > 1) {
+        width = viewport.width;
+        baseline = viewport.height;
+      }
+      baseline = Math.max(baseline, viewport.height);
+      const keyboard = Math.max(0, baseline - viewport.height);
+      element.style.setProperty("--app-height", `${viewport.height}px`);
+      element.style.setProperty("--app-top", `${viewport.offsetTop}px`);
+      element.style.setProperty("--kb-height", `${keyboard}px`);
+      setOpen(coarse.matches && keyboard > KEYBOARD_MIN);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+
+    apply();
+    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("scroll", schedule);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", schedule);
+      viewport.removeEventListener("scroll", schedule);
+    };
+  }, [root]);
+
+  return open;
+}
