@@ -17,6 +17,20 @@ export const CSS = `
   --on-bubble: #1c2233;
   --shade: linear-gradient(rgba(6, 9, 22, 0.5), transparent 26%, transparent 52%, rgba(6, 9, 22, 0.82));
   --base: #0b1024;
+  /* Keyboard progress, 0 closed to 1 open, written by keyboard.ts from the
+     visual viewport every frame of the keyboard's own animation. Every
+     compacting size below is a calc() interpolation on it, so opening and
+     closing glide symmetrically; nothing flips at a threshold. */
+  --kb-t: 0;
+  /* The portrait's size, interpolated between its resting clamp
+     (110px..280px, 56vw / 34% of the visible height) and its keyboard
+     clamp (64px..120px, 30vw / 18%). On the root, not the portrait, so
+     the stage's spacer row can reckon with it too. */
+  --portrait-size: clamp(
+    calc(110px - 46px * var(--kb-t)),
+    min(calc(56vw - 26vw * var(--kb-t)), calc(var(--app-height, 100dvh) * (0.34 - 0.16 * var(--kb-t)))),
+    calc(280px - 160px * var(--kb-t))
+  );
 
   /* Fixed to the screen: the host adds its own insets around the page, so a
      page as tall as the viewport would slide under its header. When the
@@ -124,7 +138,7 @@ export const CSS = `
 .room .shade { background-image: var(--shade); background-size: 100% var(--bg-height, 100dvh); }
 
 /* ---------- top bar ---------- */
-.topbar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; }
+.topbar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px - 4px * var(--kb-t) + env(safe-area-inset-top)) 16px calc(8px - 4px * var(--kb-t)); }
 .who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 18px 5px 5px; border-radius: 999px; text-align: left; }
 .who img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
 .who > div { min-width: 0; }
@@ -140,12 +154,25 @@ export const CSS = `
 
 /* ---------- the stage ---------- */
 /* The rows do not depend on what is in them, so the face never moves. The
-   top spacer is the smaller share, so the portrait and bubble sit a little
-   above center and the bubble keeps the larger share for long lines. */
-.stage { position: relative; isolation: isolate; display: grid; grid-template-rows: minmax(0, 2.5fr) auto minmax(0, 8.5fr); justify-items: center; padding: 0 20px 52px; }
-/* Sized from the visible height (--app-height), so the portrait follows the
-   keyboard instead of jumping with dvh; the transition smooths the steps. */
-.portrait { --size: clamp(110px, min(56vw, calc(var(--app-height, 100dvh) * 0.34)), 280px); grid-row: 2; position: relative; width: var(--size); height: var(--size); padding: 6px; border-radius: 50%; background: var(--rim); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); transition: width 0.32s ease, height 0.32s ease; }
+   top spacer is the smaller share of the leftover height, so the portrait
+   and bubble sit a little above center and the bubble keeps the rest for
+   long lines. The spacer is a length, not an fr share — fr cannot be
+   interpolated in calc() — reckoned from the visible height minus the
+   portrait and the bars around the stage (~184px: top bar, composer and
+   the stage's own bottom padding), at 22.7% resting (the old 2.5fr of
+   11fr) easing to 16.7% with the keyboard up (0.2fr of 1.2fr, a sliver:
+   at a larger share a two-line line plus a two-line subtitle ended up a
+   line short, sliding under the composer). The stage's bottom padding is
+   the guaranteed gap between bubble and composer, 52px resting, 14px
+   with the keyboard up. */
+.stage {
+  position: relative; isolation: isolate; display: grid; justify-items: center;
+  grid-template-rows: minmax(0, calc(max(0px, var(--app-height, 100dvh) - var(--portrait-size) - 184px) * (0.227 - 0.06 * var(--kb-t)))) auto minmax(0, 1fr);
+  padding: 0 20px calc(52px - 38px * var(--kb-t));
+}
+/* Sized by --portrait-size (see .mt), which follows the keyboard frame by
+   frame; no transition on top, or it would lag the keyboard and ghost. */
+.portrait { grid-row: 2; position: relative; width: var(--portrait-size); height: var(--portrait-size); padding: 6px; border-radius: 50%; background: var(--rim); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); }
 .halo { position: absolute; inset: -24%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--halo) 40%, transparent 70%); opacity: calc(0.3 + var(--level, 0) * 0.7); transform: scale(calc(0.94 + var(--level, 0) * 0.16)); }
 .is-waiting .halo { animation: think 2.4s ease-in-out infinite; }
 @keyframes think { 50% { opacity: 0.75; transform: scale(1.04); } }
@@ -154,19 +181,24 @@ export const CSS = `
 .faces img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0s 0.22s; }
 .faces img.shown { z-index: 1; opacity: 1; transition: opacity 0.22s; }
 
-.speech { grid-row: 3; display: flex; justify-content: center; width: 100%; min-height: 0; padding-top: 24px; }
+.speech { grid-row: 3; display: flex; justify-content: center; width: 100%; min-height: 0; padding-top: calc(24px - 14px * var(--kb-t)); }
 .bubble {
-  position: relative; display: grid; grid-template-rows: minmax(0, 1fr); align-self: flex-start; place-items: center; width: min(100%, 520px); min-height: 64px; max-height: 100%;
-  padding: 16px 22px; border-radius: 24px; background: var(--bubble); color: var(--on-bubble); text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22);
-  transition: padding 0.32s ease;
+  position: relative; display: grid; grid-template-rows: minmax(0, 1fr); align-self: flex-start; place-items: center; width: min(100%, 520px);
+  min-height: calc(64px - 20px * var(--kb-t));
+  /* Capped by the row and, as the keyboard rises, by a shrinking share of
+     the visible height (38% fully open); longer lines scroll inside
+     (.bubble-text) instead of spilling behind the composer. */
+  max-height: min(100%, calc(var(--app-height, 100dvh) * (1 - 0.62 * var(--kb-t))));
+  padding: calc(16px - 6px * var(--kb-t)) calc(22px - 6px * var(--kb-t));
+  border-radius: 24px; background: var(--bubble); color: var(--on-bubble); text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22);
 }
 .bubble::before { content: ""; position: absolute; top: -9px; left: calc(50% - 11px); width: 22px; height: 10px; background: var(--bubble); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 /* Scrolls inside the bubble when the row is short (keyboard open, long
    line), instead of spilling past its bottom edge behind the composer. */
 .bubble-text { min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; animation: appear 0.25s ease-out; }
-.bubble p { font-size: 17px; line-height: 1.75; overflow-wrap: anywhere; word-break: auto-phrase; text-wrap: balance; }
+.bubble p { font-size: calc(17px - 1px * var(--kb-t)); line-height: calc(1.75 - 0.15 * var(--kb-t)); overflow-wrap: anywhere; word-break: auto-phrase; text-wrap: balance; }
 /* The Chinese subtitle under a sentence: smaller and fainter, never spoken. */
-.bubble .subtitle { margin-top: 4px; color: color-mix(in srgb, var(--on-bubble) 58%, transparent); font-size: 13px; line-height: 1.6; }
+.bubble .subtitle { margin-top: calc(4px - 1px * var(--kb-t)); color: color-mix(in srgb, var(--on-bubble) 58%, transparent); font-size: calc(13px - 0.5px * var(--kb-t)); line-height: calc(1.6 - 0.05 * var(--kb-t)); }
 @keyframes appear { from { opacity: 0; } }
 .dots { display: flex; gap: 7px; }
 .dots i { width: 9px; height: 9px; border-radius: 50%; background: #8a93ab; animation: hop 1.2s ease-in-out infinite; }
@@ -175,7 +207,7 @@ export const CSS = `
 @keyframes hop { 0%, 60%, 100% { opacity: 0.45; } 30% { opacity: 1; transform: translateY(-5px); } }
 
 /* ---------- the composer ---------- */
-.composer { position: relative; z-index: 3; width: 100%; max-width: 668px; margin: 0 auto; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); }
+.composer { position: relative; z-index: 3; width: 100%; max-width: 668px; margin: 0 auto; padding: 0 14px calc(14px - 4px * var(--kb-t) + env(safe-area-inset-bottom) * (1 - var(--kb-t))); }
 .messages { position: absolute; right: 14px; bottom: 100%; left: 14px; display: flex; justify-content: center; padding-bottom: 10px; pointer-events: none; }
 .messages > * { pointer-events: auto; animation: appear 0.25s ease-out; }
 .messages .said { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -197,30 +229,12 @@ export const CSS = `
 @keyframes listen { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent); } }
 
 /* ---------- keyboard open ---------- */
-/* Set by keyboard.ts from the visual viewport, in the same frame as the
-   --app-height update, so there is no intermediate frame with one but not
-   the other. The root already covers only the visible space; here the
-   stage compacts so the whole bubble, subtitle included, stays above the
-   composer: less spacer, a smaller portrait, and the bubble row keeps the
-   rest. The containers carry no transition of their own: the viewport
-   itself animates as the keyboard slides, and layout transitions on top
-   of that lagged behind it and ghosted (a doubled portrait and bubble for
-   a frame as the keyboard closed). Only the portrait's size and the
-   bubble's padding transition, smoothing the class flip itself. */
-.mt.keyboard-open .topbar { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 4px; }
-/* The spacer row keeps only a sliver of the leftover height: at 0.6fr it
-   still took over a third of it, and a two-line line plus a two-line
-   subtitle ended up a line short, sliding under the composer. The stage's
-   bottom padding is the guaranteed gap between bubble and composer. */
-.mt.keyboard-open .stage { grid-template-rows: minmax(0, 0.2fr) auto minmax(0, 1fr); padding-bottom: 14px; }
-.mt.keyboard-open .portrait { --size: clamp(64px, min(30vw, calc(var(--app-height, 100dvh) * 0.18)), 120px); }
-.mt.keyboard-open .speech { padding-top: 10px; }
-/* Capped by the row and by a share of the visible height, whichever is
-   smaller; longer lines scroll inside (.bubble-text) instead of spilling. */
-.mt.keyboard-open .bubble { min-height: 44px; max-height: min(100%, calc(var(--app-height, 100dvh) * 0.38)); padding: 10px 16px; }
-.mt.keyboard-open .bubble p { font-size: 16px; line-height: 1.6; }
-.mt.keyboard-open .bubble .subtitle { margin-top: 3px; font-size: 12.5px; line-height: 1.55; }
-.mt.keyboard-open .composer { padding-bottom: 10px; }
+/* There are no .keyboard-open layout rules any more: compaction is the
+   --kb-t interpolation spread through the rules above (top bar, stage,
+   portrait, bubble, composer), driven frame by frame by keyboard.ts, so
+   the foreground moves with the keyboard instead of jumping to its
+   compact end state partway through the rise. The class remains on the
+   root as a threshold signal for binary needs only. */
 
 /* ---------- panels ---------- */
 .scrim { position: absolute; inset: 0; z-index: 1; }

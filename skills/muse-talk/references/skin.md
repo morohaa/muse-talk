@@ -48,11 +48,14 @@ cannot play until then.
   around it.
 - Keep the root fixed to the screen (`position: fixed; inset: 0`). The host adds insets around the page, so a root of
   `100dvh` is taller than the screen, and its top slides under Muse's header. The one exception is the keyboard:
-  `keyboard.ts` sets `--app-height`/`--app-top` from the visual viewport so the root covers the visible space, and the
-  `.keyboard-open` rules compact the stage (smaller portrait, less spacer), so the bubble and its
-  subtitle stay whole above the composer instead of sliding under it. The class is toggled in the same frame as the
-  variables, and the containers carry no transition — the viewport animates with the keyboard, and layout transitions
-  on top of that lag and ghost; only the portrait's size and the bubble's padding transition. The background is not
+  `keyboard.ts` sets `--app-height`/`--app-top` from the visual viewport so the root covers the visible space, and
+  `--kb-t` (0 closed to 1 open, from how far the viewport has shrunk) drives the compaction: portrait size, stage
+  spacer, paddings and type sizes are `calc()` interpolations on it in `style.ts`, so the bubble and its subtitle
+  stay whole above the composer and the foreground glides with the keyboard in both directions. Do not compact with
+  binary `.keyboard-open` rules instead — flipping the stage to its compact end state partway through the rise was
+  the jump on opening (closing only looked smooth because the growing viewport drove it); the class remains as a
+  threshold signal for binary needs, toggled in the same frame as the variables. The containers carry no transition
+  either — the viewport animates with the keyboard, and layout transitions on top of that lag and ghost. The background is not
   part of that animation: its layer is plain `fixed; inset: 0` and may shrink, but the picture is painted at a
   `background-size` locked to the pixel size recorded with no keyboard up (`--bg-width`/`--bg-height` from
   `keyboard.ts`, re-recorded only on a width change with no keyboard up), anchored `50% 0`, and the shade's gradient

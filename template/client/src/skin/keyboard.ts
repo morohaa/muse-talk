@@ -5,12 +5,17 @@
 // used to leave the bubble half hidden behind the composer and made the
 // portrait jump. This hook writes the visible height and offset to CSS
 // variables on the root (--app-height, --app-top, --kb-height) so the layout
-// is computed from the space actually visible, and reports whether the
-// keyboard is open so the skin can compact itself (the .keyboard-open rules
-// in style.ts). Updates are throttled to one per frame, and the class is
-// toggled in the same frame as the variables. The containers have no CSS
-// transition: the viewport animates with the keyboard, and transitions on
-// top of that ghosted.
+// is computed from the space actually visible. Compaction is continuous,
+// not a class flip: --kb-t is the keyboard's progress, 0 with no keyboard
+// to 1 fully open, and style.ts interpolates the portrait size, spacings
+// and type sizes with it, so the foreground glides in step with the
+// keyboard in both directions. (A binary .keyboard-open compacting the
+// stage in one frame, partway through the rise, was the visible jump on
+// opening; closing looked smooth only because the growing viewport drove
+// it. The class is still toggled, in the same frame as the variables, as
+// a threshold signal for anything that truly is binary.) The containers
+// have no CSS transition: the viewport animates with the keyboard, and
+// transitions on top of that ghosted.
 //
 // The room background's painting is locked in pixels (--bg-width,
 // --bg-height): the size recorded with no keyboard up, never updated while
@@ -29,6 +34,14 @@ import { useEffect, useState, type RefObject } from "react";
 
 /** A viewport shorter than this much is a keyboard, not browser chrome. */
 const KEYBOARD_MIN = 120;
+/**
+ * A fully open keyboard's height as a share of the full height, for
+ * --kb-t. A taller panel (emoji, clipboard) saturates the progress at 1
+ * partway up — the stage is already compact and the shrinking viewport
+ * does the rest — and a shorter one compacts partway, which is all the
+ * room it takes needs.
+ */
+const KEYBOARD_SHARE = 0.38;
 
 export function useKeyboardViewport(root: RefObject<HTMLElement | null>): boolean {
   const [open, setOpen] = useState(false);
@@ -82,6 +95,10 @@ export function useKeyboardViewport(root: RefObject<HTMLElement | null>): boolea
       element.style.setProperty("--bg-width", `${bgWidth}px`);
       element.style.setProperty("--bg-height", `${bgHeight}px`);
       element.style.setProperty("--kb-height", `${keyboard}px`);
+      const progress = coarse.matches
+        ? Math.min(1, keyboard / (baseline * KEYBOARD_SHARE))
+        : 0;
+      element.style.setProperty("--kb-t", `${progress}`);
       // The class lands in this same frame as the variables above, not a
       // render later: a frame with the shrunken height but the uncompacted
       // stage (or the reverse) showed as a flash of doubled portrait and
