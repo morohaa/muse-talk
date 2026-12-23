@@ -7,28 +7,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { character } from "../../../server/src/talk";
 import { faceOf } from "../core/faces";
-import { talk, useTalk, type Mood } from "../core/talk";
+import { talk, useTalk } from "../core/talk";
 import { Composer } from "./Composer";
 import { ICONS } from "./icons";
-import { LogPanel, MemoryPanel, SettingsPanel } from "./panels";
+import { STRINGS } from "./i18n";
+import { LogPanel, MemoryPanel, ProfilePanel, SettingsPanel } from "./panels";
 import { Room, useScene } from "./scene";
 import { Stage } from "./Stage";
 import { CSS } from "./style";
 
-const PANELS = [
-  { name: "log", label: "これまでの会話" },
-  { name: "memory", label: "覚えていること" },
-  { name: "settings", label: "設定" },
-] as const;
+const PANELS = ["log", "memory", "settings"] as const;
 
-type PanelName = (typeof PANELS)[number]["name"];
-
-const STATUS: Record<Mood, string> = { idle: "お話しできます", waiting: "考えています", speaking: "話しています" };
+type PanelName = (typeof PANELS)[number] | "profile";
 
 export function Skin() {
   const state = useTalk();
   const { scene, choice, choose } = useScene();
   const [panel, setPanel] = useState<PanelName | null>(null);
+  const t = STRINGS[state.lang];
   const close = useCallback(() => setPanel(null), []);
 
   useEffect(() => {
@@ -37,24 +33,29 @@ export function Skin() {
   }, []);
 
   return (
-    <div className={`mt scene-${scene} ${panel ? "has-panel" : ""}`} lang="ja">
+    <div className={`mt scene-${scene} ${panel ? "has-panel" : ""}`} lang={state.lang === "ja" ? "ja" : "zh-CN"}>
       <style>{CSS}</style>
       <Room scene={scene} />
 
       <header className="topbar">
-        <div className="who">
+        <button
+          className="who"
+          aria-label={t.profile}
+          aria-expanded={panel === "profile"}
+          onClick={() => setPanel(panel === "profile" ? null : "profile")}
+        >
           <img src={faceOf("neutral")} alt="" />
           <div>
             <h1>{character.name}</h1>
-            <p className={`is-${state.mood}`}>{STATUS[state.mood]}</p>
+            <p className={`is-${state.mood}`}>{t.status[state.mood]}</p>
           </div>
-        </div>
+        </button>
         <nav>
-          {PANELS.map(({ name, label }) => (
+          {PANELS.map((name) => (
             <button
               key={name}
               className="round glass"
-              aria-label={label}
+              aria-label={t.panels[name]}
               aria-expanded={panel === name}
               onClick={() => setPanel(panel === name ? null : name)}
             >
@@ -64,14 +65,20 @@ export function Skin() {
         </nav>
       </header>
 
-      <Stage mood={state.mood} emotion={state.emotion} line={state.line} />
+      <Stage state={state} />
       <Composer state={state} />
 
-      {panel === "log" && <LogPanel state={state} onClose={close} />}
-      {panel === "memory" && <MemoryPanel onClose={close} />}
-      {panel === "settings" && (
-        <SettingsPanel voiceOn={state.voiceOn} scene={choice} onScene={choose} onClose={close} />
+      {panel === "profile" && (
+        <ProfilePanel
+          lang={state.lang}
+          subtitlesOn={state.subtitlesOn}
+          onMemories={() => setPanel("memory")}
+          onClose={close}
+        />
       )}
+      {panel === "log" && <LogPanel state={state} onClose={close} />}
+      {panel === "memory" && <MemoryPanel lang={state.lang} onClose={close} />}
+      {panel === "settings" && <SettingsPanel state={state} scene={choice} onScene={choose} onClose={close} />}
     </div>
   );
 }

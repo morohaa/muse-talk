@@ -1,15 +1,26 @@
-// The three panels: the conversation so far, what the character remembers, and
-// the settings. A sheet from the bottom on a phone, a card at the side on a
-// wide screen.
+// The panels: her profile card, the conversation so far, what the character
+// remembers, and the settings. A sheet from the bottom on a phone, a card at
+// the side on a wide screen. All words follow the interface language.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { character } from "../../../server/src/talk";
 import { api } from "../api";
 import { faceOf } from "../core/faces";
-import { talk, type TalkState, type Turn } from "../core/talk";
+import { talk, type Lang, type TalkState, type Turn } from "../core/talk";
 import { ICONS } from "./icons";
+import { STRINGS } from "./i18n";
 import { SCENE_CHOICES, type SceneChoice } from "./scene";
 
-function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Panel({
+  title,
+  closeLabel,
+  onClose,
+  children,
+}: {
+  title: string;
+  closeLabel: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -23,7 +34,7 @@ function Panel({ title, onClose, children }: { title: string; onClose: () => voi
       <section className="panel" aria-label={title}>
         <header>
           <h2>{title}</h2>
-          <button className="round" aria-label="閉じる" onClick={onClose}>
+          <button className="round" aria-label={closeLabel} onClick={onClose}>
             {ICONS.close}
           </button>
         </header>
@@ -33,20 +44,94 @@ function Panel({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
+// ---------- her profile card ----------
+
+export function ProfilePanel({
+  lang,
+  subtitlesOn,
+  onMemories,
+  onClose,
+}: {
+  lang: Lang;
+  subtitlesOn: boolean;
+  onMemories: () => void;
+  onClose: () => void;
+}) {
+  const t = STRINGS[lang];
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    api.listMemories({}).then(
+      (r) => setCount(r.memories.length),
+      () => setCount(null),
+    );
+  }, []);
+  // Optional in character.json: an older character file may not have them.
+  const extra = character as {
+    profile?: { intro?: Partial<Record<Lang, string>>; address?: Partial<Record<Lang, string>> };
+    greetingTranslation?: string;
+  };
+  const profile = extra.profile;
+  return (
+    <Panel title={t.profile} closeLabel={t.close} onClose={onClose}>
+      <div className="profile">
+        <img src={faceOf("neutral")} alt="" />
+        <h3>{character.name}</h3>
+        {profile?.intro?.[lang] && <p className="profile-intro">{profile.intro[lang]}</p>}
+        {profile?.address?.[lang] && (
+          <div className="profile-row">
+            <h4>{t.profileAddress}</h4>
+            <p>{profile.address[lang]}</p>
+          </div>
+        )}
+        <div className="profile-row">
+          <h4>{t.profileGreeting}</h4>
+          <p>{character.greeting}</p>
+          {subtitlesOn && extra.greetingTranslation && (
+            <p className="subtitle">{extra.greetingTranslation}</p>
+          )}
+        </div>
+        <button className="button profile-memories" onClick={onMemories}>
+          {count ? t.profileMemories(count) : t.profileMemoriesEmpty}
+        </button>
+      </div>
+    </Panel>
+  );
+}
+
 // ---------- the conversation ----------
 
-function Reply({ turn, speaking, busy }: { turn: Turn; speaking: boolean; busy: boolean }) {
+function Reply({
+  turn,
+  speaking,
+  busy,
+  lang,
+  subtitlesOn,
+}: {
+  turn: Turn;
+  speaking: boolean;
+  busy: boolean;
+  lang: Lang;
+  subtitlesOn: boolean;
+}) {
+  const t = STRINGS[lang];
   if (!turn.segments) {
-    return <p className="hint">{turn.error ? `届きませんでした(${turn.error})` : "返事はまだありません"}</p>;
+    return <p className="hint">{turn.error ? t.replyFailed(turn.error) : t.replyMissing}</p>;
   }
   return (
     <div className="reply">
       <img src={faceOf(turn.segments[0]?.emotion ?? "neutral")} alt="" />
       <div>
-        <p>{turn.segments.map((s) => s.text).join("")}</p>
+        <div className="reply-text">
+          {turn.segments.map((s, i) => (
+            <div key={i}>
+              <p>{s.text}</p>
+              {subtitlesOn && s.translation && <p className="subtitle">{s.translation}</p>}
+            </div>
+          ))}
+        </div>
         <button className="button small" disabled={busy} onClick={() => (speaking ? talk.stop() : talk.replay(turn.id))}>
           {speaking ? ICONS.stop : ICONS.play}
-          {speaking ? "止める" : "もう一度聞く"}
+          {speaking ? t.stop : t.replay}
         </button>
       </div>
     </div>
@@ -54,18 +139,25 @@ function Reply({ turn, speaking, busy }: { turn: Turn; speaking: boolean; busy: 
 }
 
 export function LogPanel({ state, onClose }: { state: TalkState; onClose: () => void }) {
+  const t = STRINGS[state.lang];
   const end = useRef<HTMLDivElement | null>(null);
   const last = state.turns.at(-1);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [last?.id, last?.repliedAt]);
   return (
-    <Panel title="これまでの会話" onClose={onClose}>
-      {state.loaded && state.turns.length === 0 && <p className="hint">まだ何も話していません。</p>}
+    <Panel title={t.panels.log} closeLabel={t.close} onClose={onClose}>
+      {state.loaded && state.turns.length === 0 && <p className="hint">{t.logEmpty}</p>}
       {state.turns.map((turn) => (
         <article key={turn.id}>
           <p className="said">{turn.userText}</p>
-          <Reply turn={turn} speaking={state.speakingTurn === turn.id} busy={state.mood === "waiting"} />
+          <Reply
+            turn={turn}
+            speaking={state.speakingTurn === turn.id}
+            busy={state.mood === "waiting"}
+            lang={state.lang}
+            subtitlesOn={state.subtitlesOn}
+          />
         </article>
       ))}
       <div ref={end} />
@@ -77,7 +169,8 @@ export function LogPanel({ state, onClose }: { state: TalkState; onClose: () => 
 
 type Memory = { id: number; text: string };
 
-export function MemoryPanel({ onClose }: { onClose: () => void }) {
+export function MemoryPanel({ lang, onClose }: { lang: Lang; onClose: () => void }) {
+  const t = STRINGS[lang];
   const [memories, setMemories] = useState<Memory[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -91,17 +184,15 @@ export function MemoryPanel({ onClose }: { onClose: () => void }) {
     setMemories((old) => old?.filter((m) => m.id !== id) ?? null);
   }
   return (
-    <Panel title="覚えていること" onClose={onClose}>
-      {failed && <p className="hint">読み込めませんでした。閉じて、もう一度開いてください。</p>}
-      {memories?.length === 0 && (
-        <p className="hint">まだ何も覚えていません。話しているうちに、{character.name}が大事なことを覚えていきます。</p>
-      )}
+    <Panel title={t.panels.memory} closeLabel={t.close} onClose={onClose}>
+      {failed && <p className="hint">{t.memoryFailed}</p>}
+      {memories?.length === 0 && <p className="hint">{t.memoryEmpty(character.name)}</p>}
       <ul>
         {memories?.map((memory) => (
           <li key={memory.id}>
             <span>{memory.text}</span>
             <button className="button small" onClick={() => void forget(memory.id)}>
-              忘れてもらう
+              {t.forget}
             </button>
           </li>
         ))}
@@ -112,68 +203,99 @@ export function MemoryPanel({ onClose }: { onClose: () => void }) {
 
 // ---------- settings ----------
 
-function ClearHistory() {
+function ClearHistory({ lang }: { lang: Lang }) {
+  const t = STRINGS[lang];
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
       <button className="button" onClick={() => setAsking(true)}>
-        履歴を消す
+        {t.clearHistory}
       </button>
     );
   }
   return (
     <div className="choices">
       <button className="button danger" onClick={() => void talk.clearHistory().then(() => setAsking(false))}>
-        すべて消す
+        {t.clearAll}
       </button>
       <button className="button" onClick={() => setAsking(false)}>
-        やめる
+        {t.cancel}
       </button>
     </div>
   );
 }
 
+function Switch({ label, checked, onClick }: { label: string; checked: boolean; onClick: () => void }) {
+  return <button role="switch" className="switch" aria-checked={checked} aria-label={label} onClick={onClick} />;
+}
+
 export function SettingsPanel({
-  voiceOn,
+  state,
   scene,
   onScene,
   onClose,
 }: {
-  voiceOn: boolean;
+  state: TalkState;
   scene: SceneChoice;
   onScene: (value: SceneChoice) => void;
   onClose: () => void;
 }) {
+  const t = STRINGS[state.lang];
   return (
-    <Panel title="設定" onClose={onClose}>
+    <Panel title={t.settings} closeLabel={t.close} onClose={onClose}>
+      <div className="setting">
+        <h3>
+          {t.langLabel} / {state.lang === "zh" ? "表示言語" : "界面语言"}
+        </h3>
+        <div className="segments two" role="group" aria-label={t.langLabel}>
+          <button aria-pressed={state.lang === "zh"} onClick={() => void talk.setLang("zh")}>
+            中文
+          </button>
+          <button aria-pressed={state.lang === "ja"} onClick={() => void talk.setLang("ja")}>
+            日本語
+          </button>
+        </div>
+      </div>
+      {state.voiceConfigured ? (
+        <div className="setting inline">
+          <div>
+            <h3>{t.voice}</h3>
+            <p>{t.voiceHint}</p>
+          </div>
+          <Switch label={t.voice} checked={state.voiceOn} onClick={() => void talk.setVoice(!state.voiceOn)} />
+        </div>
+      ) : (
+        <div className="setting">
+          <h3>{t.voiceNotSet}</h3>
+          <p>{t.voiceNotSetHint}</p>
+        </div>
+      )}
       <div className="setting inline">
         <div>
-          <h3>声で返事をする</h3>
-          <p>オフにすると、文字だけで返事をします。</p>
+          <h3>{t.subtitles}</h3>
+          <p>{t.subtitlesHint}</p>
         </div>
-        <button
-          role="switch"
-          className="switch"
-          aria-checked={voiceOn}
-          aria-label="声で返事をする"
-          onClick={() => void talk.setVoice(!voiceOn)}
+        <Switch
+          label={t.subtitles}
+          checked={state.subtitlesOn}
+          onClick={() => void talk.setSubtitles(!state.subtitlesOn)}
         />
       </div>
       <div className="setting">
-        <h3>部屋の時間</h3>
-        <p>「自動」では、時刻に合わせて変わります。</p>
-        <div className="segments" role="group" aria-label="部屋の時間">
-          {SCENE_CHOICES.map(({ value, label }) => (
+        <h3>{t.roomTime}</h3>
+        <p>{t.roomTimeHint}</p>
+        <div className="segments" role="group" aria-label={t.roomTime}>
+          {SCENE_CHOICES.map(({ value }) => (
             <button key={value} aria-pressed={scene === value} onClick={() => onScene(value)}>
-              {label}
+              {t.scene[value]}
             </button>
           ))}
         </div>
       </div>
       <div className="setting">
-        <h3>会話の履歴</h3>
-        <p>消しても、{character.name}が覚えていることは残ります。</p>
-        <ClearHistory />
+        <h3>{t.history}</h3>
+        <p>{t.historyHint(character.name)}</p>
+        <ClearHistory lang={state.lang} />
       </div>
     </Panel>
   );

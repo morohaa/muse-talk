@@ -5,7 +5,8 @@
 import { useEffect, useRef } from "react";
 import { character } from "../../../server/src/talk";
 import { faceOf } from "../core/faces";
-import { audioLevel, EMOTIONS, type Emotion, type Mood } from "../core/talk";
+import { audioLevel, EMOTIONS, type TalkState } from "../core/talk";
+import { STRINGS } from "./i18n";
 
 /** Writes the voice's loudness to --level on the element, every frame. */
 function useVoiceLevel(active: boolean) {
@@ -27,7 +28,11 @@ function useVoiceLevel(active: boolean) {
   return ref;
 }
 
-export function Stage({ mood, emotion, line }: { mood: Mood; emotion: Emotion; line: string | null }) {
+export function Stage({ state }: { state: TalkState }) {
+  const { mood, emotion, line, lineTranslation, subtitlesOn } = state;
+  const t = STRINGS[state.lang];
+  const greetingTranslation = (character as { greetingTranslation?: string }).greetingTranslation;
+  const subtitle = line ? lineTranslation : greetingTranslation;
   const portrait = useVoiceLevel(mood === "speaking");
   return (
     <main className="stage">
@@ -43,13 +48,16 @@ export function Stage({ mood, emotion, line }: { mood: Mood; emotion: Emotion; l
       <div className="speech">
         <div className="bubble" aria-live="polite">
           {mood === "waiting" ? (
-            <span className="dots" role="img" aria-label="考え中">
+            <span className="dots" role="img" aria-label={t.thinking}>
               <i />
               <i />
               <i />
             </span>
           ) : (
-            <p key={line}>{line ?? character.greeting}</p>
+            <div key={line ?? "greeting"} className="bubble-text">
+              <p>{line ?? character.greeting}</p>
+              {subtitlesOn && subtitle && <p className="subtitle">{subtitle}</p>}
+            </div>
           )}
         </div>
       </div>

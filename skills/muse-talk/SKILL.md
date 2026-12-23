@@ -1,6 +1,6 @@
 ---
 name: muse-talk
-description: Make, update and change a Muse space for talking with a character by voice — the character's face icons for ten emotions made by image generation, a voice made with irodori-cpu, replies from Muse's agent spoken sentence by sentence while the face changes. Use when given github.com/nyosegawa/muse-talk, or asked to make a space to talk with a character, a talking companion, an AI friend with a voice and face (話し相手のスペース、キャラと話せるスペース、声で話せる、muse-talk), or to change such a space's character, faces, voice or look (ガワ、見た目、立ち絵、顔、声を変えて). Not for reading text aloud once (use irodori-cpu's own skill) or for spaces with no character.
+description: Make, update and change a Muse space (this fork adds Chinese subtitles, a Chinese/Japanese interface switch, a profile card, and a silent mode) for talking with a character by voice — the character's face icons for ten emotions made by image generation, a voice made with irodori-cpu, replies from Muse's agent spoken sentence by sentence while the face changes. Use when given github.com/nyosegawa/muse-talk, or asked to make a space to talk with a character, a talking companion, an AI friend with a voice and face (話し相手のスペース、キャラと話せるスペース、声で話せる、muse-talk), or to change such a space's character, faces, voice or look (ガワ、見た目、立ち絵、顔、声を変えて). Not for reading text aloud once (use irodori-cpu's own skill) or for spaces with no character.
 ---
 
 # muse-talk
@@ -19,6 +19,11 @@ How it works, so that you can fix it when something goes wrong:
   irodori-cpu itself: it starts afresh for every call, cannot see `~/.local/bin`, and cannot reach 127.0.0.1.
 - The page reads each file as it lands (`readVoice`). A sentence whose voice does not come in time is read with
   chibi-tts inside the handler (`chibiSpeak`), from model files kept in `<space>/voice/chibi/`.
+- Each sentence also carries a Simplified Chinese subtitle (`translation`), shown under the Japanese and never
+  spoken. The interface itself switches between Chinese (the default) and Japanese in the settings; replies stay
+  Japanese either way. Tapping the name plate at the top left opens the character's profile card.
+- With `voice.irodori.voiceFile` empty or null the space is silent: replies are text, subtitles and faces only,
+  with no spare voice and no waiting for voice files. Fill the path in to turn the whole voice flow back on.
 
 | Where | What |
 |---|---|
@@ -87,9 +92,16 @@ Follow [references/space.md](references/space.md): make a TypeScript space with 
 write `character.json`, put the faces, fetch chibi-tts's models, build and publish.
 
 `server/src/character.json` fields: `name`, `title` (the space's title), `userName`, `firstPerson`, `persona`,
-`speakingStyle`, `greeting` (shown before the first reply), `voice.irodori.voiceFile`, `voice.chibi.voice` (`mio` or
-`yamato`), `voice.styleByEmotion` (how to speak each emotion, as irodori-cpu `instructions`), `install.repoDir`,
-`install.spaceDir` (this space's folder).
+`speakingStyle`, `greeting` (shown before the first reply), `greetingTranslation` (its Chinese subtitle),
+`profile.intro` and `profile.address` (`{ "zh": ..., "ja": ... }`, for the profile card: a one-line introduction,
+and how she addresses the user), `voice.irodori.voiceFile` (empty or null for silent mode), `voice.chibi.voice`
+(`mio` or `yamato`), `voice.styleByEmotion` (how to speak each emotion, as irodori-cpu `instructions`),
+`install.repoDir`, `install.spaceDir` (this space's folder).
+
+Every reply sentence must carry its Simplified Chinese subtitle: `saveReply` segments are
+`{ emotion, text, translation }`. The translation is displayed only; `speak-reply.py` reads the Japanese `text`
+alone. In silent mode, skip `speak-reply.py` and the voice setup entirely (the reply prompt says so too); the
+space works, and a voice can be added later by filling in `voiceFile` and rebuilding.
 
 ### 6. Start the voice and check one reply
 
@@ -113,6 +125,8 @@ Tell the user, briefly:
   task that gets the voice ready (about 20 s). A reply before that, or a sentence whose voice is late, is read in a
   spare voice (chibi-tts).
 - They can ask you to change the look, the faces, the voice, or to remember things.
+- The settings switch the interface between Chinese and Japanese and turn the Chinese subtitles off (for listening
+  practice); tapping her name plate opens her profile card.
 
 ## Update a space
 

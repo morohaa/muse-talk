@@ -16,11 +16,12 @@ const ROOMS = {
 export type Scene = keyof typeof ROOMS;
 export type SceneChoice = Scene | "auto";
 
-export const SCENE_CHOICES: { value: SceneChoice; label: string }[] = [
-  { value: "auto", label: "自動" },
-  { value: "day", label: "昼" },
-  { value: "evening", label: "夕方" },
-  { value: "night", label: "夜" },
+/** Labels live in i18n.ts, with the rest of the interface's words. */
+export const SCENE_CHOICES: { value: SceneChoice }[] = [
+  { value: "auto" },
+  { value: "day" },
+  { value: "evening" },
+  { value: "night" },
 ];
 
 const STORAGE_KEY = "muse-talk:scene";

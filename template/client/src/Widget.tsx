@@ -16,6 +16,7 @@ const CSS = `
 .mtw img { width: 72px; height: 72px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px rgba(255, 211, 143, 0.7); }
 .mtw-text { min-width: 0; flex: 1; }
 .mtw-name { font-weight: 700; font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mtw-sub { font-size: 11px; line-height: 16px; opacity: 0.65; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mtw-line { font-size: 13px; line-height: 19px; opacity: 0.85; overflow: hidden; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 @container (max-width: 239px) {
@@ -33,13 +34,18 @@ const CSS = `
 `;
 
 export function Widget() {
-  const [last, setLast] = useState<{ emotion: string; text: string } | null>(null);
+  const [last, setLast] = useState<{ emotion: string; text: string; translation?: string } | null>(null);
   useEffect(() => {
     void api.getState({}).then((s) => {
       const turn = [...s.turns].reverse().find((t) => t.segments && t.segments.length > 0);
-      const segs: { emotion: string; text: string }[] = turn?.segments ?? [];
+      const segs: { emotion: string; text: string; translation?: string }[] = turn?.segments ?? [];
       const first = segs[0];
-      if (first) setLast({ emotion: first.emotion, text: segs.map((x) => x.text).join("") });
+      if (first)
+        setLast({
+          emotion: first.emotion,
+          text: segs.map((x) => x.text).join(""),
+          translation: segs.map((x) => x.translation ?? "").join("") || undefined,
+        });
     });
   }, []);
   return (
@@ -50,6 +56,11 @@ export function Widget() {
         <div className="mtw-text">
           <div className="mtw-name">{character.name}</div>
           <div className="mtw-line">{last?.text ?? character.greeting}</div>
+          {(last?.translation ?? (character as { greetingTranslation?: string }).greetingTranslation) && (
+            <div className="mtw-sub">
+              {last?.translation ?? (character as { greetingTranslation?: string }).greetingTranslation}
+            </div>
+          )}
         </div>
       </div>
     </div>

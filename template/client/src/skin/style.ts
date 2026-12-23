@@ -94,7 +94,7 @@ export const CSS = `
 
 /* ---------- top bar ---------- */
 .topbar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; }
-.who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 18px 5px 5px; border-radius: 999px; }
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 18px 5px 5px; border-radius: 999px; text-align: left; }
 .who img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
 .who > div { min-width: 0; }
 .who h1 { overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
@@ -124,7 +124,10 @@ export const CSS = `
   padding: 16px 22px; border-radius: 24px; background: var(--bubble); color: var(--on-bubble); text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22);
 }
 .bubble::before { content: ""; position: absolute; top: -9px; left: calc(50% - 11px); width: 22px; height: 10px; background: var(--bubble); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.bubble p { max-height: 100%; overflow-y: auto; font-size: 17px; line-height: 1.75; overflow-wrap: anywhere; word-break: auto-phrase; text-wrap: balance; animation: appear 0.25s ease-out; }
+.bubble-text { max-height: 100%; overflow-y: auto; animation: appear 0.25s ease-out; }
+.bubble p { font-size: 17px; line-height: 1.75; overflow-wrap: anywhere; word-break: auto-phrase; text-wrap: balance; }
+/* The Chinese subtitle under a sentence: smaller and fainter, never spoken. */
+.bubble .subtitle { margin-top: 4px; color: color-mix(in srgb, var(--on-bubble) 58%, transparent); font-size: 13px; line-height: 1.6; }
 @keyframes appear { from { opacity: 0; } }
 .dots { display: flex; gap: 7px; }
 .dots i { width: 9px; height: 9px; border-radius: 50%; background: #8a93ab; animation: hop 1.2s ease-in-out infinite; }
@@ -169,7 +172,8 @@ export const CSS = `
 .panel article { display: grid; gap: 10px; padding: 10px 0 14px; }
 .reply { display: flex; align-items: flex-start; gap: 10px; max-width: 94%; }
 .reply img { width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover; }
-.reply p { margin-bottom: 6px; padding: 9px 15px; border-radius: 5px 18px 18px 18px; background: var(--fill); font-size: 14px; overflow-wrap: anywhere; }
+.reply-text { margin-bottom: 6px; padding: 9px 15px; border-radius: 5px 18px 18px 18px; background: var(--fill); font-size: 14px; overflow-wrap: anywhere; }
+.reply-text .subtitle { color: var(--muted); font-size: 12px; line-height: 1.6; }
 .panel li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .panel li:last-child { border-bottom: 0; }
 .panel li span { min-width: 0; overflow-wrap: anywhere; }
@@ -183,6 +187,17 @@ export const CSS = `
 .segments { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; padding: 4px; border-radius: 14px; background: var(--fill); }
 .segments button { min-height: 38px; border-radius: 10px; font-size: 14px; transition: background 0.2s; }
 .segments button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.segments.two { grid-template-columns: repeat(2, 1fr); }
+/* ---------- her profile card ---------- */
+.profile { display: grid; justify-items: center; gap: 6px; padding: 8px 4px 4px; text-align: center; }
+.profile > img { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+.profile h3 { font-size: 18px; font-weight: 700; }
+.profile-intro { color: var(--muted); font-size: 14px; }
+.profile-row { width: 100%; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); text-align: left; }
+.profile-row h4 { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.profile-row p { margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.profile-row .subtitle { color: var(--muted); font-size: 12px; }
+.profile-memories { margin-top: 16px; }
 .switch { position: relative; width: 52px; height: 32px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 40%, transparent); transition: background 0.2s; }
 .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); transition: transform 0.2s; }
 .switch[aria-checked="true"] { background: var(--accent); }

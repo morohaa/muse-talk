@@ -22,11 +22,20 @@ export const EMOTIONS = [
 
 export type Emotion = (typeof EMOTIONS)[number];
 
-export type Segment = { emotion: Emotion; text: string };
+/** One sentence of a reply. `translation` is its Simplified Chinese subtitle,
+ * shown under the sentence and never spoken; old replies may not have one. */
+export type Segment = { emotion: Emotion; text: string; translation?: string };
 
 export type Character = typeof character;
 
 export { character };
+
+/** Whether the character has a voice. With voiceFile empty or null the space
+ * is silent: replies are text, subtitles and faces only, with no spare voice
+ * either. Fill the path in to turn the whole voice flow back on. */
+export const voiceConfigured = Boolean(
+  (character.voice.irodori.voiceFile as string | null | undefined)?.trim(),
+);
 
 export function isEmotion(value: string): value is Emotion {
   return (EMOTIONS as readonly string[]).includes(value);
@@ -69,6 +78,10 @@ export function replyPrompt(args: {
     .join("\n");
   const memories = args.memories.length ? args.memories.map((m) => `- ${quote(m)}`).join("\n") : "(まだない)";
 
+  const speakStep = voiceConfigured
+    ? `2. 同じ文を声にする。文ごとに --seg 'emotion:文' を順に単一引用符で並べて、次のコマンドを1回だけ実行する(文に ' があれば取り除く)。読むのは日本語の文だけで、中国語の字幕(translation)は読まない。失敗しても実行し直さない(ページが予備の声で読む)。
+   ${speak} --seg 'happy:1文目。' --seg 'neutral:2文目。'`
+    : `2. このキャラクターにはまだ声が設定されていないので、声は作らない。speak-reply.py は実行しない。`;
   return `あなたは、Muse のスペース「${c.title}」のキャラクター「${c.name}」として、ユーザーへの返事を1つ作ります。返事と声が届くまでの時間をユーザーが待っているので、下の3つだけを、この順に、間を空けずに行ってください。調べ物やほかの作業はしません。
 
 ## キャラクター
@@ -88,9 +101,8 @@ ${history || "(まだない)"}
 ${c.userName}: ${quote(args.userText)}
 
 ## すること
-1. ${c.name}として、1〜3文で返事を作り、このスペースの saveReply アクションを { "turnId": ${args.turnId}, "segments": [{ "emotion": "happy", "text": "1文目。" }, ...] } で呼ぶ。1文を1つの要素にする。emotion はその文の気持ちに合うものを次から選ぶ: ${EMOTIONS.join(", ")}。声に出して読むので、絵文字、顔文字、記号、URL、括弧書きは入れない。
-2. 同じ文を声にする。文ごとに --seg 'emotion:文' を順に単一引用符で並べて、次のコマンドを1回だけ実行する(文に ' があれば取り除く)。失敗しても実行し直さない(ページが予備の声で読む)。
-   ${speak} --seg 'happy:1文目。' --seg 'neutral:2文目。'
+1. ${c.name}として、1〜3文で返事を作り、このスペースの saveReply アクションを { "turnId": ${args.turnId}, "segments": [{ "emotion": "happy", "text": "1文目。", "translation": "第一句的简体中文翻译。" }, ...] } で呼ぶ。1文を1つの要素にする。emotion はその文の気持ちに合うものを次から選ぶ: ${EMOTIONS.join(", ")}。声に出して読むので、絵文字、顔文字、記号、URL、括弧書きは入れない。各文に、簡体字中国語の字幕 translation を必ず付ける。字幕は画面に表示されるだけで、声にはならない。
+${speakStep}
 3. 今回の話しかけに、これからも覚えておくべきこと(${c.userName}の名前、好きなもの、予定、気持ちの変化など)があれば、remember アクションを { "text": "覚えること" } で呼ぶ。なければ何もしない。
 
 調べ物や作業を頼まれたときは、ここでは引き受けず、「Muse のチャットで頼んでね」と返事の中で伝えてください。`;

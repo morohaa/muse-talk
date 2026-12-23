@@ -48,8 +48,10 @@ class Config:
     def __init__(self, path: Path):
         data = json.loads(path.read_text(encoding="utf-8"))
         irodori = data["voice"]["irodori"]
-        self.voice_file = Path(irodori["voiceFile"])
-        self.voice_name = self.voice_file.name.removesuffix(".voice.gguf").removesuffix(".gguf")
+        # Empty or null voiceFile is silent mode: no voice is made at all.
+        voice_file = irodori.get("voiceFile")
+        self.voice_file = Path(voice_file) if voice_file and str(voice_file).strip() else None
+        self.voice_name = self.voice_file.name.removesuffix(".voice.gguf").removesuffix(".gguf") if self.voice_file else ""
         self.model = irodori.get("model", "irodori-tts-v5-mf")
         self.styles: dict[str, str] = data["voice"].get("styleByEmotion", {})
         space = Path(os.environ.get("MUSE_TALK_SPACE", data["install"]["spaceDir"]))
@@ -181,6 +183,9 @@ def main() -> None:
     parser.add_argument("--seg", action="append", default=[], help='"emotion:sentence", once per sentence, in order')
     args = parser.parse_args()
     cfg = Config(Path(args.config))
+    if cfg.voice_file is None:
+        print(json.dumps({"skipped": True, "reason": "voice not configured"}, ensure_ascii=False))
+        return
     os.umask(0o022)
     began = time.monotonic()
     server = ensure_server(cfg)

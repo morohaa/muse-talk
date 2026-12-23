@@ -14,14 +14,14 @@ import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 import { asc, desc, eq } from "drizzle-orm";
 import { contracts } from "@space/privileged";
 import * as schema from "./schema";
-import { character, EMOTIONS, isEmotion, replyPrompt, warmPrompt, type Segment } from "./talk";
+import { character, EMOTIONS, isEmotion, replyPrompt, voiceConfigured, warmPrompt, type Segment } from "./talk";
 
 const HISTORY_TURNS = 10;
 const MEMORY_LIMIT = 40;
 // Muse's VM restarts now and then (twice in an hour, once), and irodori-cpu serve with it.
 const WARM_AFTER_MS = 10 * 60_000;
 
-const segmentSchema = z.object({ emotion: z.string(), text: z.string() });
+const segmentSchema = z.object({ emotion: z.string(), text: z.string(), translation: z.string().optional() });
 const turnSchema = z.object({
   id: z.number(),
   userText: z.string(),
@@ -56,9 +56,13 @@ function toTurn(row: TurnRow) {
 }
 
 /** Sentences as the page will show and speak them: known emotions, no empty text. */
-function normalize(segments: { emotion: string; text: string }[]): Segment[] {
+function normalize(segments: { emotion: string; text: string; translation?: string }[]): Segment[] {
   return segments
-    .map((s) => ({ emotion: isEmotion(s.emotion) ? s.emotion : "neutral", text: s.text.trim() }))
+    .map((s) => ({
+      emotion: isEmotion(s.emotion) ? s.emotion : "neutral",
+      text: s.text.trim(),
+      ...(s.translation?.trim() ? { translation: s.translation.trim() } : {}),
+    }))
     .filter((s) => s.text.length > 0) as Segment[];
 }
 
@@ -130,7 +134,7 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const rows = await db.select().from(schema.settings);
       const saved = new Map<string, string>(rows.map((r) => [r.key, r.value]));
-      if (saved.get("voice") === "off") return { started: false };
+      if (!voiceConfigured || saved.get("voice") === "off") return { started: false };
       const [last] = await db.select().from(schema.turns).orderBy(desc(schema.turns.id)).limit(1);
       const usedAt = Math.max(last ? last.createdAt.getTime() : 0, Number(saved.get("warmedAt") ?? 0));
       if (Date.now() - usedAt < WARM_AFTER_MS) return { started: false };
@@ -157,7 +161,7 @@ export const Actions = {
   }),
 
   saveReply: defineAction({
-    description: `Muse のエージェントが、${character.name}の返事を届けるためのアクション。segments は1文ごとの { emotion, text }。emotion は ${EMOTIONS.join(", ")} のどれか。`,
+    description: `Muse のエージェントが、${character.name}の返事を届けるためのアクション。segments は1文ごとの { emotion, text, translation }。emotion は ${EMOTIONS.join(", ")} のどれか。translation はその文の簡体字中国語の字幕で、表示だけで声にはならない。`,
     request: z.object({
       turnId: z.number().int(),
       segments: z.array(segmentSchema).min(1).max(8),
@@ -232,7 +236,7 @@ export const Actions = {
 
   setSetting: defineAction({
     description: "設定を1つ保存する。",
-    request: z.object({ key: z.enum(["voice"]), value: z.string().max(20) }),
+    request: z.object({ key: z.enum(["voice", "subtitles", "lang"]), value: z.string().max(20) }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
@@ -250,6 +254,7 @@ export const Actions = {
     response: z.object({ found: z.boolean(), audio: z.string(), status: z.string().nullable() }),
     privileged: [contracts.readVoice],
     async handler(ctx, args) {
+      if (!voiceConfigured) return { found: false, audio: "", status: null };
       return ctx.executePrivileged(contracts.readVoice, { name: args.name });
     },
   }),
@@ -266,6 +271,8 @@ export const Actions = {
     }),
     privileged: [contracts.chibiSpeak],
     async handler(ctx, args) {
+      // Silent mode has no spare voice either.
+      if (!voiceConfigured) return { ok: false, audio: "", sampleRate: 0, error: "voice not configured", ms: 0 };
       return ctx.executePrivileged(contracts.chibiSpeak, { text: args.text, voice: character.voice.chibi.voice });
     },
   }),

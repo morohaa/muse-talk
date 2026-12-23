@@ -1,3 +1,11 @@
+> **这是 morohaa 的 fork 增强版**（原作：[nyosegawa/muse-talk](https://github.com/nyosegawa/muse-talk)，Apache License 2.0）。
+> 在原版基础上增加了：每句日语回复的简体中文翻译字幕（默认开、可关）、界面中/日切换（默认中文）、
+> 点左上角状态栏打开角色资料卡、以及无声模式（`voiceFile` 为空时只显示文字+字幕+表情，填上路径即启用朗读）。
+>
+> **これは morohaa による fork 拡張版です**（原作: [nyosegawa/muse-talk](https://github.com/nyosegawa/muse-talk)、Apache License 2.0）。
+> 返事の各文に簡体字中国語の字幕、画面の中国語/日本語切り替え（既定は中国語）、名前プレートをタップして開く
+> プロフィールカード、声なしモード（`voiceFile` が空なら文字と字幕と表情だけ）を追加しています。
+
 <p align="center"><img src="docs/images/banner.webp" alt="muse-talk" width="768"></p>
 
 <p align="center">Muse に頼むだけで、自分のキャラクターと声で話せるスペースができます。</p>

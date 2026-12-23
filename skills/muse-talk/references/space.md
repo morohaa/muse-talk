@@ -34,7 +34,8 @@ Keep the scaffold's `main.tsx`, `api.ts`, `theme.css`, `index.html` and `spaceTa
 
 ## 3. character.json
 
-Write it for this character (see SKILL.md for the fields). `install.spaceDir` must be `<space>` exactly: the reply's
+Write it for this character (see SKILL.md for the fields, including `greetingTranslation` and `profile`). For a
+silent space, leave `voice.irodori.voiceFile` empty or null and skip the chibi models and the voice setup. `install.spaceDir` must be `<space>` exactly: the reply's
 task runs `speak-reply.py --config <space>/server/src/character.json`, and the script writes the voice under
 `<space>/shared/voice/`. `install.repoDir` is `/home/hatch/muse-talk`.
 

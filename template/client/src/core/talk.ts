@@ -5,7 +5,7 @@
 // The skin reads the state with useTalk() and calls the methods of `talk`.
 import { useSyncExternalStore } from "react";
 import { api } from "../api";
-import { EMOTIONS, type Emotion, type Segment } from "../../../server/src/talk";
+import { EMOTIONS, voiceConfigured, type Emotion, type Segment } from "../../../server/src/talk";
 import { audioLevel, audioReady, playBuffer, stopAudio, unlockAudio } from "./audio";
 import { replyVoice, sleep, type VoiceSource } from "./voice";
 
@@ -24,6 +24,9 @@ export type Turn = {
 
 export type Mood = "idle" | "waiting" | "speaking";
 
+/** The interface language. Replies stay Japanese, with Chinese subtitles. */
+export type Lang = "zh" | "ja";
+
 export type TalkState = {
   loaded: boolean;
   turns: Turn[];
@@ -31,6 +34,8 @@ export type TalkState = {
   emotion: Emotion;
   /** The sentence being said, or the last one said. */
   line: string | null;
+  /** The Chinese subtitle of that sentence, if it has one. */
+  lineTranslation: string | null;
   /** The turn being said. */
   speakingTurn: number | null;
   /** The voice saying it: the character's own, the spare one, or none. */
@@ -40,6 +45,11 @@ export type TalkState = {
   /** A reply is ready, but the browser allows sound only after a tap. */
   needsTap: boolean;
   voiceOn: boolean;
+  /** Whether Chinese subtitles show under each sentence. */
+  subtitlesOn: boolean;
+  lang: Lang;
+  /** False in silent mode: no voice is set, so nothing is spoken at all. */
+  voiceConfigured: boolean;
 };
 
 const FIRST_WAIT = 10_000; // ms for the first sentence's voice, from the reply's arrival
@@ -62,11 +72,15 @@ class TalkStore {
     mood: "idle",
     emotion: "neutral",
     line: null,
+    lineTranslation: null,
     speakingTurn: null,
     voiceSource: null,
     notice: null,
     needsTap: false,
     voiceOn: true,
+    subtitlesOn: true,
+    lang: "zh",
+    voiceConfigured,
   };
   private listeners = new Set<() => void>();
   private opened = false;
@@ -104,6 +118,11 @@ class TalkStore {
     return () => run === this.run;
   }
 
+  /** A notice in the interface language. */
+  private text(zh: string, ja: string): string {
+    return this.state.lang === "ja" ? ja : zh;
+  }
+
   private fail(notice: string) {
     this.set({ mood: "idle", emotion: "troubled", notice });
   }
@@ -118,9 +137,15 @@ class TalkStore {
     document.addEventListener("visibilitychange", this.warm);
     try {
       const { turns, settings } = await api.getState({});
-      this.set({ loaded: true, turns: turns as Turn[], voiceOn: settings.voice !== "off" });
+      this.set({
+        loaded: true,
+        turns: turns as Turn[],
+        voiceOn: settings.voice !== "off",
+        subtitlesOn: settings.subtitles !== "off",
+        lang: settings.lang === "ja" ? "ja" : "zh",
+      });
     } catch (error) {
-      this.fail(`会話を読み込めませんでした(${String(error)})`);
+      this.fail(this.text(`没能读出对话(${String(error)})`, `会話を読み込めませんでした(${String(error)})`));
       return;
     }
     const last = this.state.turns.at(-1);
@@ -134,7 +159,7 @@ class TalkStore {
 
   /** Ask for the voice to be made ready; the server decides whether it is due. */
   private warm = () => {
-    if (document.visibilityState !== "visible") return;
+    if (!voiceConfigured || document.visibilityState !== "visible") return;
     api.warmVoice({}).catch(() => {
       // Only a head start: without it, the first reply uses the spare voice.
     });
@@ -148,15 +173,15 @@ class TalkStore {
     if (!userText || this.state.mood === "waiting") return;
     void this.unlock();
     const live = this.begin();
-    this.set({ mood: "waiting", emotion: "thinking", line: null, speakingTurn: null, notice: null });
+    this.set({ mood: "waiting", emotion: "thinking", line: null, lineTranslation: null, speakingTurn: null, notice: null });
     try {
       const turn = (await api.talk({ text: userText })).turn as Turn;
       if (!live()) return;
       this.putTurn(turn);
       if (turn.dispatched) await this.waitForReply(turn.id, live);
-      else this.fail(turn.error ?? "Muse に届きませんでした");
+      else this.fail(turn.error ?? this.text("没能送到 Muse", "Muse に届きませんでした"));
     } catch (error) {
-      if (live()) this.fail(`送れませんでした(${String(error)})`);
+      if (live()) this.fail(this.text(`没能送出去(${String(error)})`, `送れませんでした(${String(error)})`));
     }
   }
 
@@ -175,7 +200,7 @@ class TalkStore {
         return;
       }
     }
-    this.fail("返事が届きませんでした。もう一度話しかけてみてください。");
+    this.fail(this.text("回复没有送到。再跟她说一次试试。", "返事が届きませんでした。もう一度話しかけてみてください。"));
   }
 
   /** Say an old reply again. */
@@ -204,10 +229,20 @@ class TalkStore {
     await api.setSetting({ key: "voice", value: on ? "on" : "off" });
   }
 
+  async setSubtitles(on: boolean) {
+    this.set({ subtitlesOn: on });
+    await api.setSetting({ key: "subtitles", value: on ? "on" : "off" });
+  }
+
+  async setLang(lang: Lang) {
+    this.set({ lang });
+    await api.setSetting({ key: "lang", value: lang });
+  }
+
   async clearHistory() {
     this.begin();
     this.rest();
-    this.set({ line: null, emotion: "neutral", notice: null });
+    this.set({ line: null, lineTranslation: null, emotion: "neutral", notice: null });
     await api.clearHistory({});
     this.set({ turns: [] });
   }
@@ -218,7 +253,8 @@ class TalkStore {
     const segments = turn.segments ?? [];
     const live = this.begin();
     const voiceOf = replyVoice(turn.id, segments, live);
-    const fetch = (index: number, wait: number) => (this.state.voiceOn ? voiceOf(index, wait) : null);
+    const fetch = (index: number, wait: number) =>
+      this.state.voiceOn && voiceConfigured ? voiceOf(index, wait) : null;
 
     let next = fetch(0, firstWait);
     for (const [index, segment] of segments.entries()) {
@@ -233,6 +269,7 @@ class TalkStore {
         mood: "speaking",
         emotion: segment.emotion,
         line: segment.text,
+        lineTranslation: segment.translation ?? null,
         speakingTurn: turn.id,
         voiceSource: buffer ? (voice?.source ?? null) : "text",
         notice: null,

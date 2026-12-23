@@ -79,7 +79,7 @@ class EarsStore {
     if (this.ready) return this.ready;
     this.ready = (async () => {
       const res = await fetch(new URL("./assets/ears.worker.data", self.location.href));
-      if (!res.ok) throw new Error(`耳のプログラムを読めませんでした(${res.status})`);
+      if (!res.ok) throw new Error(talk.get().lang === "ja" ? `耳のプログラムを読めませんでした(${res.status})` : `没能读出听音程序(${res.status})`);
       const code = await res.text();
       const worker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })), { type: "module" });
       this.worker = worker;
@@ -95,7 +95,7 @@ class EarsStore {
             void talk.send(msg.text);
           }
         };
-        worker.onerror = (e) => reject(new Error(e.message || "耳のプログラムが止まりました"));
+        worker.onerror = (e) => reject(new Error(e.message || (talk.get().lang === "ja" ? "耳のプログラムが止まりました" : "听音程序停了")));
         worker.postMessage({ type: "load" });
       });
     })().catch((error: unknown) => {
@@ -141,10 +141,15 @@ class EarsStore {
       if (stopped()) return;
       this.stopMicrophone();
       const e = error as { name?: string; message?: string };
+      const ja = talk.get().lang === "ja";
       const message =
         e.name === "NotAllowedError" || e.name === "SecurityError"
-          ? "マイクを使えませんでした。文字で話しかけてください。"
-          : `声で話しかける準備ができませんでした(${e.message ?? String(error)})`;
+          ? ja
+            ? "マイクを使えませんでした。文字で話しかけてください。"
+            : "用不了麦克风。打字跟她说话吧。"
+          : ja
+            ? `声で話しかける準備ができませんでした(${e.message ?? String(error)})`
+            : `没能准备好语音输入(${e.message ?? String(error)})`;
       this.set({ status: "error", error: message });
     }
   }
