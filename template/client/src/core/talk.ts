@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 import { api } from "../api";
 import { EMOTIONS, voiceConfigured, type Emotion, type Segment } from "../../../server/src/talk";
 import { audioLevel, audioReady, playBuffer, stopAudio, unlockAudio } from "./audio";
-import { replyVoice, sleep, type VoiceSource } from "./voice";
+import { replyVoice, sleep, voiceServerState, type VoiceSource } from "./voice";
 
 export { audioLevel, EMOTIONS };
 export type { Emotion, Segment, VoiceSource };
@@ -23,6 +23,13 @@ export type Turn = {
 };
 
 export type Mood = "idle" | "waiting" | "speaking";
+
+/**
+ * What the status line under her name says. The mood covers thinking and
+ * speaking; warming and voicing refine the waits around them, and listening
+ * is the microphone's. The skin picks one by priority.
+ */
+export type Status = Mood | "warming" | "voicing" | "listening";
 
 /** The interface language. Replies stay Japanese, with Chinese subtitles. */
 export type Lang = "zh" | "ja";
@@ -52,6 +59,10 @@ export type TalkState = {
   lang: Lang;
   /** False in silent mode: no voice is set, so nothing is spoken at all. */
   voiceConfigured: boolean;
+  /** The voice server is starting up (warmVoice asked, not ready yet). */
+  warming: boolean;
+  /** A reply's text is here and its voice is still being made. */
+  voicing: boolean;
 };
 
 const FIRST_WAIT = 10_000; // ms for the first sentence's voice, from the reply's arrival
@@ -62,6 +73,8 @@ const POLL_REPLY = 1_000;
 const REPLY_TIMEOUT = 120_000;
 const RESUME_WITHIN = 3 * 60_000; // a reply still due when the page opens is waited for if this recent
 const REST_AFTER = 5_000; // ms after a reply until the face is neutral again
+const WARM_POLL = 2_000; // ms between checks while the voice server starts
+const WARM_TIMEOUT = 90_000; // ms to keep saying the voice is being prepared
 
 /** How long to show a sentence that has no voice. */
 function readingTime(text: string): number {
@@ -85,6 +98,8 @@ class TalkStore {
     subtitlesOn: true,
     lang: "zh",
     voiceConfigured,
+    warming: false,
+    voicing: false,
   };
   private listeners = new Set<() => void>();
   private opened = false;
@@ -118,6 +133,7 @@ class TalkStore {
     const run = ++this.run;
     clearTimeout(this.restTimer);
     stopAudio();
+    if (this.state.voicing) this.set({ voicing: false });
     this.onTap?.();
     return () => run === this.run;
   }
@@ -128,7 +144,7 @@ class TalkStore {
   }
 
   private fail(notice: string) {
-    this.set({ mood: "idle", emotion: "troubled", notice });
+    this.set({ mood: "idle", emotion: "troubled", notice, voicing: false });
   }
 
   // ----- opening -----
@@ -165,10 +181,46 @@ class TalkStore {
   /** Ask for the voice to be made ready; the server decides whether it is due. */
   private warm = () => {
     if (!voiceConfigured || document.visibilityState !== "visible") return;
-    api.warmVoice({}).catch(() => {
-      // Only a head start: without it, the first reply uses the spare voice.
-    });
+    void (async () => {
+      let started = false;
+      try {
+        started = (await api.warmVoice({})).started;
+      } catch {
+        // Only a head start: without it, the first reply uses the spare voice.
+      }
+      if (started) this.set({ warming: true });
+      await this.followWarming(started);
+    })();
   };
+
+  private warmingPoll = false;
+
+  /**
+   * Follow the voice server's start in status.json (read through readVoice
+   * with a name no turn uses), so the status line can say the voice is being
+   * prepared until it is ready. `asked` keeps waiting for the start to show
+   * up at all; without it, one check is enough to catch a start already
+   * under way from an earlier visit.
+   */
+  private async followWarming(asked: boolean) {
+    if (this.warmingPoll) return;
+    this.warmingPoll = true;
+    try {
+      const deadline = Date.now() + WARM_TIMEOUT;
+      for (;;) {
+        const file = await api.readVoice({ name: "turn-0-0.wav" }).catch(() => null);
+        const server = voiceServerState(file?.status ?? null);
+        if (server === "starting") this.set({ warming: true });
+        else if (server === "ready" || server === "error") break;
+        else if (!asked) break; // nothing starting, and we did not ask for it
+        if (Date.now() > deadline) break;
+        await sleep(WARM_POLL);
+      }
+    } finally {
+      this.warmingPoll = false;
+      if (this.state.warming) this.set({ warming: false });
+    }
+  }
 
   // ----- talking -----
 
@@ -229,7 +281,7 @@ class TalkStore {
   }
 
   async setVoice(on: boolean) {
-    this.set({ voiceOn: on });
+    this.set(on ? { voiceOn: on } : { voiceOn: on, warming: false, voicing: false });
     if (!on) stopAudio();
     await api.setSetting({ key: "voice", value: on ? "on" : "off" });
   }
@@ -270,13 +322,20 @@ class TalkStore {
     const fetch = (index: number, wait: number) =>
       this.state.voiceOn && voiceConfigured ? voiceOf(index, waitFor(wait)) : null;
 
+    const voiced = () => this.state.voiceOn && voiceConfigured && !replay;
     let next = fetch(0, firstWait);
     for (const [index, segment] of segments.entries()) {
+      // The text is here; until its voice lands, the status line says so.
+      // A replay's files are there or gone, so it does not claim this.
+      if (voiced()) this.set({ voicing: true });
       const voice = await next;
+      if (!live()) return;
+      this.set({ voicing: false });
+      if (voice?.buffer && !audioReady()) await this.tap();
       if (!live()) return;
       // The next sentence's voice is fetched while this one plays.
       next = index + 1 < segments.length ? fetch(index + 1, NEXT_WAIT) : null;
-      if (voice?.buffer && !audioReady()) await this.tap();
+      if (next && voiced()) this.set({ voicing: true });
       if (!live()) return;
       const buffer = this.state.voiceOn ? (voice?.buffer ?? null) : null;
       this.set({
@@ -305,7 +364,7 @@ class TalkStore {
   }
 
   private rest() {
-    this.set({ mood: "idle", speakingTurn: null, voiceSource: null });
+    this.set({ mood: "idle", speakingTurn: null, voiceSource: null, voicing: false });
     this.restTimer = setTimeout(() => this.set({ emotion: "neutral" }), REST_AFTER);
   }
 }

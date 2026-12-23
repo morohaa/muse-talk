@@ -1,12 +1,12 @@
 // The interface's words, in Chinese and Japanese. The character's replies
 // stay Japanese either way, with Chinese subtitles under them.
-import type { Lang, Mood } from "../core/talk";
+import type { Lang, Status } from "../core/talk";
 import type { SceneChoice } from "./scene";
 
 export type { Lang };
 
 export type Strings = {
-  status: Record<Mood, string>;
+  status: Record<Status, string>;
   panels: { log: string; memory: string; settings: string };
   close: string;
   profile: string;
@@ -42,7 +42,6 @@ export type Strings = {
   cancel: string;
   thinking: string;
   tapToHear: string;
-  listening: string;
   talkTo: (name: string) => string;
   micStart: string;
   micStop: string;
@@ -54,7 +53,14 @@ export type Strings = {
 
 export const STRINGS: Record<Lang, Strings> = {
   zh: {
-    status: { idle: "可以聊天", waiting: "正在想", speaking: "正在说话" },
+    status: {
+      idle: "可以聊天",
+      waiting: "正在想",
+      speaking: "正在说话",
+      warming: "正在准备声音",
+      voicing: "正在生成语音",
+      listening: "正在听你说话",
+    },
     panels: { log: "聊天记录", memory: "她记住的事", settings: "设置" },
     close: "关闭",
     profile: "资料卡",
@@ -90,7 +96,6 @@ export const STRINGS: Record<Lang, Strings> = {
     cancel: "算了",
     thinking: "正在想",
     tapToHear: "点一下听她的声音",
-    listening: "正在听",
     talkTo: (name) => `对${name}说话`,
     micStart: "用声音说话",
     micStop: "停止语音输入",
@@ -100,7 +105,14 @@ export const STRINGS: Record<Lang, Strings> = {
     spareVoice: "现在用的是备用声音",
   },
   ja: {
-    status: { idle: "お話しできます", waiting: "考えています", speaking: "話しています" },
+    status: {
+      idle: "お話しできます",
+      waiting: "考えています",
+      speaking: "話しています",
+      warming: "声の準備をしています",
+      voicing: "声を作っています",
+      listening: "聞いています",
+    },
     panels: { log: "これまでの会話", memory: "覚えていること", settings: "設定" },
     close: "閉じる",
     profile: "プロフィール",
@@ -136,7 +148,6 @@ export const STRINGS: Record<Lang, Strings> = {
     cancel: "やめる",
     thinking: "考え中",
     tapToHear: "タップして声を聞く",
-    listening: "聞いています",
     talkTo: (name) => `${name}に話しかける`,
     micStart: "声で話しかける",
     micStop: "声で話すのをやめる",

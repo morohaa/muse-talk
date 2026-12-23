@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { character } from "../../../server/src/talk";
 import { faceOf } from "../core/faces";
-import { talk, useTalk } from "../core/talk";
+import { useEars } from "../core/ears";
+import { talk, useTalk, type Status } from "../core/talk";
 import { Composer } from "./Composer";
 import { ICONS } from "./icons";
 import { STRINGS } from "./i18n";
@@ -22,6 +23,23 @@ type PanelName = (typeof PANELS)[number] | "profile";
 
 export function Skin() {
   const state = useTalk();
+  const hearing = useEars();
+  // One status line, most pressing first. Listening only counts while she is
+  // idle: the microphone stays on but is muted while she thinks or speaks,
+  // so then her state is the truthful one. Warming and voicing need a voice
+  // to prepare, so silent mode and voice-off never show them.
+  const status: Status =
+    hearing.status === "listening" && state.mood === "idle"
+      ? "listening"
+      : state.mood === "speaking"
+        ? "speaking"
+        : state.voicing && state.voiceOn && state.voiceConfigured
+          ? "voicing"
+          : state.mood === "waiting"
+            ? "waiting"
+            : state.warming && state.voiceOn && state.voiceConfigured
+              ? "warming"
+              : "idle";
   const { scene, choice, choose } = useScene();
   const [panel, setPanel] = useState<PanelName | null>(null);
   const t = STRINGS[state.lang];
@@ -47,7 +65,7 @@ export function Skin() {
           <img src={faceOf("neutral")} alt="" />
           <div>
             <h1>{character.name}</h1>
-            <p className={`is-${state.mood}`}>{t.status[state.mood]}</p>
+            <p className={`is-${status}`}>{t.status[status]}</p>
           </div>
         </button>
         <nav>

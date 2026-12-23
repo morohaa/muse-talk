@@ -100,8 +100,9 @@ export const CSS = `
 .who h1 { overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .who p { display: flex; align-items: center; gap: 6px; min-width: 8.5em; color: var(--muted); font-size: 11px; line-height: 1.4; white-space: nowrap; }
 .who p::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #45c486; transition: background 0.3s; }
-.who p.is-waiting::before { background: var(--accent); animation: blink 1.2s ease-in-out infinite; }
+.who p.is-waiting::before, .who p.is-warming::before, .who p.is-voicing::before { background: var(--accent); animation: blink 1.2s ease-in-out infinite; }
 .who p.is-speaking::before { background: #6ea8ff; }
+.who p.is-listening::before { background: var(--accent); animation: blink 1.8s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.3; } }
 .topbar nav { display: flex; gap: 8px; }
 .topbar .round[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }

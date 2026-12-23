@@ -70,7 +70,7 @@ export function Composer({ state }: { state: TalkState }) {
             // The Enter that settles a Japanese conversion does not send.
             if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault();
           }}
-          placeholder={hearing.status === "listening" ? t.listening : t.talkTo(character.name)}
+          placeholder={t.talkTo(character.name)}
           aria-label={t.talkTo(character.name)}
           enterKeyHint="send"
           autoComplete="off"

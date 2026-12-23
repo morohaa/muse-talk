@@ -23,15 +23,21 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Whether the voice server cannot speak soon, from speak-reply.py's status.json. */
-function serverIsAway(status: string | null): boolean {
-  if (!status) return false;
+/** The voice server's state from speak-reply.py's status.json, if it says. */
+export function voiceServerState(status: string | null): string | null {
+  if (!status) return null;
   try {
     const { state } = JSON.parse(status) as { state?: string };
-    return state === "starting" || state === "error";
+    return state ?? null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Whether the voice server cannot speak soon, from speak-reply.py's status.json. */
+function serverIsAway(status: string | null): boolean {
+  const state = voiceServerState(status);
+  return state === "starting" || state === "error";
 }
 
 /**
