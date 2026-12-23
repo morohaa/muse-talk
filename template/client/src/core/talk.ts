@@ -56,6 +56,8 @@ export type TalkState = {
   spareVoiceOn: boolean;
   /** Whether Chinese subtitles show under each sentence. */
   subtitlesOn: boolean;
+  /** Whether the portrait breathes, blinks and nods along (pseudo-Live2D). */
+  motionOn: boolean;
   lang: Lang;
   /** False in silent mode: no voice is set, so nothing is spoken at all. */
   voiceConfigured: boolean;
@@ -96,6 +98,7 @@ class TalkStore {
     voiceOn: true,
     spareVoiceOn: true,
     subtitlesOn: true,
+    motionOn: true,
     lang: "zh",
     voiceConfigured,
     warming: false,
@@ -163,6 +166,7 @@ class TalkStore {
         voiceOn: settings.voice !== "off",
         spareVoiceOn: settings.spareVoice !== "off",
         subtitlesOn: settings.subtitles !== "off",
+        motionOn: settings.motion !== "off",
         lang: settings.lang === "ja" ? "ja" : "zh",
       });
     } catch (error) {
@@ -294,6 +298,11 @@ class TalkStore {
   async setSubtitles(on: boolean) {
     this.set({ subtitlesOn: on });
     await api.setSetting({ key: "subtitles", value: on ? "on" : "off" });
+  }
+
+  async setMotion(on: boolean) {
+    this.set({ motionOn: on });
+    await api.setSetting({ key: "motion", value: on ? "on" : "off" });
   }
 
   async setLang(lang: Lang) {

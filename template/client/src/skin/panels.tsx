@@ -534,6 +534,13 @@ export function SettingsPanel({
           onClick={() => void talk.setSubtitles(!state.subtitlesOn)}
         />
       </div>
+      <div className="setting inline">
+        <div>
+          <h3>{t.motion}</h3>
+          <p>{t.motionHint}</p>
+        </div>
+        <Switch label={t.motion} checked={state.motionOn} onClick={() => void talk.setMotion(!state.motionOn)} />
+      </div>
       <div className="setting">
         <h3>{t.roomTime}</h3>
         <p>{t.roomTimeHint}</p>

@@ -1,6 +1,6 @@
 ---
 name: muse-talk
-description: Make, update and change a Muse space (this fork adds Chinese subtitles, a Chinese/Japanese interface switch, a profile card, and a silent mode) for talking with a character by voice — the character's face icons for ten emotions made by image generation, a voice made with irodori-cpu, replies from Muse's agent spoken sentence by sentence while the face changes. Use when given github.com/nyosegawa/muse-talk, or asked to make a space to talk with a character, a talking companion, an AI friend with a voice and face (話し相手のスペース、キャラと話せるスペース、声で話せる、muse-talk), or to change such a space's character, faces, voice or look (ガワ、見た目、立ち絵、顔、声を変えて). Not for reading text aloud once (use irodori-cpu's own skill) or for spaces with no character.
+description: Make, update and change a Muse space (this fork adds Chinese subtitles, a Chinese/Japanese interface switch, a profile card, a silent mode, and pseudo-Live2D portrait motion) for talking with a character by voice — the character's face icons for ten emotions made by image generation, a voice made with irodori-cpu, replies from Muse's agent spoken sentence by sentence while the face changes. Use when given github.com/nyosegawa/muse-talk, or asked to make a space to talk with a character, a talking companion, an AI friend with a voice and face (話し相手のスペース、キャラと話せるスペース、声で話せる、muse-talk), or to change such a space's character, faces, voice or look (ガワ、見た目、立ち絵、顔、声を変えて). Not for reading text aloud once (use irodori-cpu's own skill) or for spaces with no character.
 ---
 
 # muse-talk
@@ -24,6 +24,10 @@ How it works, so that you can fix it when something goes wrong:
   Japanese either way. Tapping the name plate at the top left opens the character's profile card, which shows
   all ten faces as a tappable grid and, when `profile.voiceSample` is set, a playable voice sample
   with a waveform progress bar the user can tap or drag to scrub.
+- The portrait is gently alive (pseudo-Live2D): idle breathing and sway, random blinks, a nod that
+  follows the voice while she speaks, and expression crossfades. A settings switch (on by default) turns
+  it off, and prefers-reduced-motion stills it. Blinking needs one extra image, a closed-eye
+  differential named by `faces.blink` in character.json; without it she simply does not blink.
 - With `voice.irodori.voiceFile` empty or null the space is silent: replies are text, subtitles and faces only,
   with no spare voice and no waiting for voice files. Fill the path in to turn the whole voice flow back on.
 
@@ -80,8 +84,8 @@ Ask only what you cannot decide. If the user wants the sample, use 逆瀬川ち�
 
 ### 3. Make the faces
 
-Follow [references/faces.md](references/faces.md). The result is ten 512 px webp files, one per emotion, that the user
-has seen as one sheet and accepted.
+Follow [references/faces.md](references/faces.md). The result is ten 512 px webp files, one per emotion, plus a
+closed-eye `blink.webp` for the portrait's blinking, that the user has seen as one sheet and accepted.
 
 ### 4. Make the voice
 
@@ -100,8 +104,12 @@ and how she addresses the user), `profile.voiceSample` (optional; a path under `
 `character/voice-sample.wav` — put a short greeting clip in her voice there when you build the space, e.g. with
 irodori-cpu's read-aloud script, and the profile card shows a play button for it; empty or missing hides the
 section, and `client/build.mjs` copies the file into `dist/assets/`), `voice.irodori.voiceFile` (empty or null
-for silent mode), `voice.chibi.voice`
-(`mio` or `yamato`), `voice.styleByEmotion` (how to speak each emotion, as irodori-cpu `instructions`),
+for silent mode), `faces.blink` (optional; a path under `client/src/`, usually
+`character/faces/blink.webp` — the closed-eye differential she blinks with, copied into `dist/assets/` by
+`client/build.mjs` like the voice sample; empty or missing means no blinking, the rest of the portrait
+motion still runs), `faces.blinkEyeY` (the eye center's vertical position in the cropped square, in
+percent from the top; the sample character's is 57 — adjust it if the blink band misses her eyes),
+`voice.chibi.voice` (`mio` or `yamato`), `voice.styleByEmotion` (how to speak each emotion, as irodori-cpu `instructions`),
 `install.repoDir`, `install.spaceDir` (this space's folder).
 
 Every reply sentence must carry its Simplified Chinese subtitle: `saveReply` segments are
@@ -132,7 +140,8 @@ Tell the user, briefly:
   spare voice (chibi-tts), unless the spare-voice setting is off, in which case it waits for her own voice.
 - They can ask you to change the look, the faces, the voice, or to remember things.
 - The settings switch the interface between Chinese and Japanese and turn the Chinese subtitles off (for listening
-  practice); tapping her name plate opens her profile card. The settings also have a spare-voice switch
+  practice); tapping her name plate opens her profile card. The settings also have a motion switch (「动态效果」, on by default: breathing, blinking and the speaking
+nod; off restores the still portrait) and a spare-voice switch
   (`spareVoice`, on by default): off means a late sentence waits for her own voice (up to a minute) instead of
   falling back to chibi-tts, and shows as text only if it still does not come.
 

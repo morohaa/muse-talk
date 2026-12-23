@@ -39,6 +39,8 @@ export type Strings = {
   spareVoiceHint: string;
   subtitles: string;
   subtitlesHint: string;
+  motion: string;
+  motionHint: string;
   roomTime: string;
   roomTimeHint: string;
   scene: Record<SceneChoice, string>;
@@ -110,6 +112,8 @@ export const STRINGS: Record<Lang, Strings> = {
     spareVoiceHint: "主语音来不及时用备用声音朗读；关掉则等待主语音生成。",
     subtitles: "中文字幕",
     subtitlesHint: "在回复下面显示中文翻译。关掉可以练听力。",
+    motion: "动态效果",
+    motionHint: "让她呼吸、眨眼，说话时跟着律动。关掉就恢复静态头像。",
     roomTime: "房间的时间",
     roomTimeHint: "「自动」会随时刻变化。",
     scene: { auto: "自动", day: "白天", evening: "傍晚", night: "夜晚" },
@@ -179,6 +183,8 @@ export const STRINGS: Record<Lang, Strings> = {
     spareVoiceHint: "本来の声が間に合わないとき、予備の声で読み上げます。オフにすると、本来の声ができるまで待ちます。",
     subtitles: "中文の字幕",
     subtitlesHint: "返事の下に中国語の訳を表示します。オフにすると、聞き取りの練習になります。",
+    motion: "動きの演出",
+    motionHint: "呼吸やまばたき、話すときのうなずきを付けます。オフにすると静止画に戻ります。",
     roomTime: "部屋の時間",
     roomTimeHint: "「自動」では、時刻に合わせて変わります。",
     scene: { auto: "自動", day: "昼", evening: "夕方", night: "夜" },

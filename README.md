@@ -1,10 +1,12 @@
 > **这是 morohaa 的 fork 增强版**（原作：[nyosegawa/muse-talk](https://github.com/nyosegawa/muse-talk)，Apache License 2.0）。
 > 在原版基础上增加了：每句日语回复的简体中文翻译字幕（默认开、可关）、界面中/日切换（默认中文）、
-> 点左上角状态栏打开角色资料卡、以及无声模式（`voiceFile` 为空时只显示文字+字幕+表情，填上路径即启用朗读）。
+> 点左上角状态栏打开角色资料卡、无声模式（`voiceFile` 为空时只显示文字+字幕+表情，填上路径即启用朗读），
+> 以及头像的伪 Live2D 动态效果（呼吸、眨眼、说话律动，设置里可关）。
 >
 > **これは morohaa による fork 拡張版です**（原作: [nyosegawa/muse-talk](https://github.com/nyosegawa/muse-talk)、Apache License 2.0）。
 > 返事の各文に簡体字中国語の字幕、画面の中国語/日本語切り替え（既定は中国語）、名前プレートをタップして開く
-> プロフィールカード、声なしモード（`voiceFile` が空なら文字と字幕と表情だけ）を追加しています。
+> プロフィールカード、声なしモード（`voiceFile` が空なら文字と字幕と表情だけ）、
+> 顔アイコンの疑似 Live2D 的な動き（呼吸・まばたき・話すときのうなずき、設定でオフ可）を追加しています。
 
 <p align="center"><img src="docs/images/banner.webp" alt="muse-talk" width="768"></p>
 
@@ -41,6 +43,32 @@ Muse は、irodori-cpu とモデル(約 1.7 GB)を入れ、顔アイコンを作
 - 「ハルに、わたしの誕生日は5月3日だって覚えておいてもらって」
 
 他人の声を、本人の同意なくまねることはできません(Irodori-TTS のライセンス)。
+
+## 动态效果（伪 Live2D）
+
+头像不是一张死图：待机时会轻微呼吸、左右轻摆，随机眨眼（偶尔连眨两次），说话时按语音音量律动点头
+（纯文字回复时用说话节奏），表情切换是交叉淡入。设置里有「动态效果」开关，默认开，关掉恢复静态头像；
+系统开启「减少动态效果」时也会自动静止。动画只作用于头像内部，不影响背景、对话框和键盘过渡。
+
+眨眼需要一张**闭眼差分图**，是可选的：没配就只是不眨眼，其余动画照常。新角色建的时候这样做：
+
+1. 拿基准脸（neutral 的原图）做图片编辑，只改眼睛：`Change only the eyes to gently closed, eyelids
+   lowered in a calm blink. Keep everything else exactly the same`（其余要求同表情差分：同构图、同发型、
+   同背景）。眉毛和嘴保持 neutral 的样子即可——运行时只截取眼部羽化区域叠在当前表情上，
+   眉毛嘴型仍跟随表情。
+2. 用和十张表情**完全相同的裁切框**裁成方形，存为 Space 的 `client/src/character/faces/blink.webp`。
+3. 在 `server/src/character.json` 里填 `"faces": { "blink": "character/faces/blink.webp", "blinkEyeY": 50 }`。
+   `blinkEyeY` 是裁切后方形图里眼睛中心的纵向位置（百分比，从上往下量；样本角色逆瀬川ちゃん是 57）。
+   眼睛不在羽化带里、眨眼时露出半只眼，就调这个数。`blink` 留空字符串即关闭眨眼。
+
+大笑表情本来就闭眼，会自动跳过眨眼；犯困表情眨得更慢更少。
+
+**動きの演出（疑似 Live2D）**: 顔アイコンは待機中に呼吸と小さな揺れ、ランダムなまばたき、
+話すときは声の大きさに合わせたうなずきをします。設定のスイッチ（既定オン）で止められます。
+まばたきには目を閉じた差分画像が任意で必要です。基準の顔から目だけを閉じた絵を作り、
+表情と同じ枠で切り抜いて `client/src/character/faces/blink.webp` に置き、
+`character.json` の `faces.blink` にそのパス、`faces.blinkEyeY` に切り抜き後の正方形での
+目の中心の縦位置（%）を書きます。空ならまばたきだけ無効になります。
 
 ## しくみ
 

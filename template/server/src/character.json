@@ -18,6 +18,10 @@
     },
     "voiceSample": ""
   },
+  "faces": {
+    "blink": "",
+    "blinkEyeY": 57
+  },
   "voice": {
     "irodori": {
       "voiceFile": "/home/hatch/irodori/voices/sakasegawa.voice.gguf",

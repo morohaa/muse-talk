@@ -35,21 +35,34 @@ if (!workers.success) {
   throw new Error("ears worker bundle failed");
 }
 
-// The profile card's voice sample: character.json's profile.voiceSample names
-// a file under client/src/ (e.g. character/voice-sample.wav). It is optional,
-// so it cannot be a static import; copy it beside the worker instead, where
-// the page fetches it as ./assets/<file name>. Empty means no sample section.
+// Optional per-character files named in character.json: the profile card's
+// voice sample (profile.voiceSample) and the closed-eye differential the
+// portrait blinks with (faces.blink). Each is a path under client/src/
+// (e.g. character/voice-sample.wav, character/faces/blink.webp). They are
+// optional, so they cannot be static imports; copy them beside the worker
+// instead, where the page fetches them as ./assets/<file name>. Empty or
+// missing means the feature stays off.
 const character = JSON.parse(
   await readFile(join(import.meta.dir, "../server/src/character.json"), "utf8"),
 );
-const voiceSample = character.profile?.voiceSample;
-if (voiceSample) {
+const optionalAssets = [
+  ["profile.voiceSample", character.profile?.voiceSample],
+  ["faces.blink", character.faces?.blink],
+];
+const copied = new Set();
+for (const [field, path] of optionalAssets) {
+  if (!path) continue;
   const srcDir = resolve(import.meta.dir, "src");
-  const from = resolve(srcDir, voiceSample);
+  const from = resolve(srcDir, path);
   if (!from.startsWith(srcDir + sep)) {
-    throw new Error(`profile.voiceSample must stay under client/src/: ${voiceSample}`);
+    throw new Error(`${field} must stay under client/src/: ${path}`);
   }
+  const name = basename(from);
+  if (copied.has(name)) {
+    throw new Error(`${field} would overwrite another optional asset in dist/assets/: ${name}`);
+  }
+  copied.add(name);
   const assets = join(import.meta.dir, "dist/assets");
   await mkdir(assets, { recursive: true });
-  await copyFile(from, join(assets, basename(from)));
+  await copyFile(from, join(assets, name));
 }

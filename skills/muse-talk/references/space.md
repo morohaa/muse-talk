@@ -19,6 +19,7 @@ Build and publish only with your space tools.
 | `client/src/skin/` | `client/src/skin/` | the user's (the look) |
 | `client/src/character/faces/` | `client/src/character/faces/` (the ten faces you made) | the user's |
 | — | `client/src/character/voice-sample.wav` (optional; a greeting clip in her voice, named by `profile.voiceSample` in `character.json` — `client/build.mjs` copies it into `dist/assets/` for the profile card's play button) | the user's |
+| — | `client/src/character/faces/blink.webp` (optional; the closed-eye differential she blinks with, named by `faces.blink` in `character.json` with `faces.blinkEyeY` for the eye band — copied into `dist/assets/` the same way; empty means no blinking) | the user's |
 
 Keep the scaffold's `main.tsx`, `api.ts`, `theme.css`, `index.html` and `spaceTarget.ts`. The template imports `./api`
 (`createActionClient<typeof Actions>()`) and expects `main.tsx` to render `App` (and `Widget` for `#hatch_view=widget`).

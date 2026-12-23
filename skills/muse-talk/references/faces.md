@@ -53,6 +53,12 @@ Keep everything else exactly the same: the same character, the same framing and 
 Look at each result. Make it again if the character changed (hair, eyes, clothes), if text or effects appeared, or if
 the head moved or changed size a lot. A small shift is fixed by cropping that image differently.
 
+One more image, for blinking: edit the base the same way, changing only the eyes — `gently closed, eyelids
+lowered in a calm blink`, brows and mouth left as the neutral face has them. Save it as `blink.png` with the
+others. The page shows only a feathered band around the eyes from this image, over whichever expression is
+up, so alignment with the base matters more than the rest of the face. It is optional — without it she does
+not blink, and the breathing, sway and speaking nod still run — but make it unless the user says not to.
+
 ## 3. Crop
 
 Draw a grid on the base, and read off a square that holds the whole head, from the top of the hair to just under the
@@ -66,7 +72,7 @@ Crop all ten with that square (`x,y,size`), and look at the sheet it writes:
 
 ```sh
 python3 /home/hatch/muse-talk/scripts/faces.py crop --box 192,64,640 --out faces/ \
-  neutral.png happy.png laugh.png shy.png surprised.png sad.png angry.png thinking.png troubled.png sleepy.png
+  neutral.png happy.png laugh.png shy.png surprised.png sad.png angry.png thinking.png troubled.png sleepy.png blink.png
 ```
 
 If one face sits higher, lower or larger than the others in `faces/_sheet.png`, crop that image alone with its own box
@@ -76,5 +82,9 @@ If one face sits higher, lower or larger than the others in `faces/_sheet.png`, 
 ## 4. Show the user
 
 Show `faces/_sheet.png` and ask whether the faces are right. Remake any the user does not like (step 2 for that
-emotion, then crop it with the same box). The ten `faces/<emotion>.webp` go to the space's
-`client/src/character/faces/`.
+emotion, then crop it with the same box). Check the blink image sits exactly over the neutral face — same head
+position and size — or the blink will ghost. The ten `faces/<emotion>.webp` and `faces/blink.webp` go to the
+space's `client/src/character/faces/`. In `character.json`, set `faces.blink` to
+`character/faces/blink.webp` and `faces.blinkEyeY` to the eye center's vertical position in the cropped
+square, in percent from the top (measure it on the sheet; the sample character's is 57). Leave `faces.blink`
+empty to skip blinking.

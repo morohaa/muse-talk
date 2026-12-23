@@ -150,9 +150,19 @@ export const CSS = `
 .is-waiting .halo { animation: think 2.4s ease-in-out infinite; }
 @keyframes think { 50% { opacity: 0.75; transform: scale(1.04); } }
 .faces { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; isolation: isolate; }
+/* The pseudo-Live2D rig (Stage.tsx): breathing, sway and the speaking nod
+   move this inner layer only, never the frame, the bubble or the room. */
+.motion { position: absolute; inset: 0; }
+.motion-on .motion { will-change: transform; }
 /* The new face fades in over the old one, which leaves only once it is covered. */
-.faces img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0s 0.22s; }
-.faces img.shown { z-index: 1; opacity: 1; transition: opacity 0.22s; }
+.faces img.face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0s 0.26s; }
+.faces img.face.shown { z-index: 1; opacity: 1; transition: opacity 0.26s; }
+/* With motion on, the arriving expression settles with a hint of rebound. */
+.motion-on .faces img.face.shown { animation: face-pop 0.26s ease-out; }
+@keyframes face-pop { 0% { transform: scale(0.985); } 60% { transform: scale(1.008); } 100% { transform: scale(1); } }
+/* The closed-eye differential, masked to a feathered eye band (Stage.tsx
+   sets the mask); its opacity is driven frame by frame while blinking. */
+.faces img.blink-layer { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; }
 
 .speech { grid-row: 3; display: flex; justify-content: center; width: 100%; min-height: 0; padding-top: calc(24px - 14px * var(--kb-t, 0)); transition: padding 160ms ease; }
 .bubble {
