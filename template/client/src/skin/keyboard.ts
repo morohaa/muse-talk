@@ -7,16 +7,19 @@
 // variables on the root (--app-height, --app-top, --kb-height) so the layout
 // is computed from the space actually visible, and reports whether the
 // keyboard is open so the skin can compact itself (the .keyboard-open rules
-// in style.ts). Updates are throttled to one per frame; the CSS transitions
-// smooth whatever steps the browser reports.
+// in style.ts). Updates are throttled to one per frame, and the class is
+// toggled in the same frame as the variables. The containers have no CSS
+// transition: the viewport animates with the keyboard, and transitions on
+// top of that ghosted.
 //
-// The room background is locked in pixels (--bg-width, --bg-height): the
-// size recorded with no keyboard up, never updated while one is. Viewport
-// units cannot do this — the host WebView resizes the layout viewport when
-// the keyboard opens, so even 100lvh changes under it and the picture is
-// re-cropped (the moon and the window frame jump). A locked pixel box keeps
-// object-fit: cover cropping to the same rectangle; the keyboard only
-// covers the picture's lower part. The lock is re-recorded only when the
+// The room background's painting is locked in pixels (--bg-width,
+// --bg-height): the size recorded with no keyboard up, never updated while
+// one is, used as the background-size in style.ts. Viewport units cannot
+// do this — the host WebView resizes the layout viewport when the keyboard
+// opens, so even 100lvh changes under it and the picture is re-cropped
+// (the moon and the window frame jump). Locked as a drawn size anchored
+// to the top, the picture never re-crops or slides; a shorter layer only
+// clips its lower part. The lock is re-recorded only when the
 // geometry really changes with no keyboard up: a width change (rotation,
 // split screen), or a taller viewport than the one recorded (the page
 // loaded with browser chrome showing, since scrolled away). A width change
@@ -79,7 +82,14 @@ export function useKeyboardViewport(root: RefObject<HTMLElement | null>): boolea
       element.style.setProperty("--bg-width", `${bgWidth}px`);
       element.style.setProperty("--bg-height", `${bgHeight}px`);
       element.style.setProperty("--kb-height", `${keyboard}px`);
-      setOpen(coarse.matches && keyboard > KEYBOARD_MIN);
+      // The class lands in this same frame as the variables above, not a
+      // render later: a frame with the shrunken height but the uncompacted
+      // stage (or the reverse) showed as a flash of doubled portrait and
+      // bubble. The state still follows, so React's own className agrees
+      // and later renders keep the class.
+      const isOpen = coarse.matches && keyboard > KEYBOARD_MIN;
+      element.classList.toggle("keyboard-open", isOpen);
+      setOpen(isOpen);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(apply);

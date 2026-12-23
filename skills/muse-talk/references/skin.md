@@ -49,12 +49,17 @@ cannot play until then.
 - Keep the root fixed to the screen (`position: fixed; inset: 0`). The host adds insets around the page, so a root of
   `100dvh` is taller than the screen, and its top slides under Muse's header. The one exception is the keyboard:
   `keyboard.ts` sets `--app-height`/`--app-top` from the visual viewport so the root covers the visible space, and the
-  `.keyboard-open` rules compact the stage (smaller portrait, less spacer) with transitions, so the bubble and its
-  subtitle stay whole above the composer instead of sliding under it. The background is not part of that animation:
-  keep it a fixed layer of its own, locked to the pixel size recorded with no keyboard up (`--bg-width`/`--bg-height`
-  from `keyboard.ts`, re-recorded only on a width change with no keyboard up). Viewport units will not hold it still —
-  the host WebView resizes the layout viewport when the keyboard opens, so even `100lvh` changes and the picture is
-  re-cropped. Locked in pixels, the picture and its shade stay put while only the foreground glides.
+  `.keyboard-open` rules compact the stage (smaller portrait, less spacer), so the bubble and its
+  subtitle stay whole above the composer instead of sliding under it. The class is toggled in the same frame as the
+  variables, and the containers carry no transition — the viewport animates with the keyboard, and layout transitions
+  on top of that lag and ghost; only the portrait's size and the bubble's padding transition. The background is not
+  part of that animation: its layer is plain `fixed; inset: 0` and may shrink, but the picture is painted at a
+  `background-size` locked to the pixel size recorded with no keyboard up (`--bg-width`/`--bg-height` from
+  `keyboard.ts`, re-recorded only on a width change with no keyboard up), anchored `50% 0`, and the shade's gradient
+  is sized to the locked height too. Viewport units will not hold it still — the host WebView resizes the layout
+  viewport when the keyboard opens, so even `100lvh` changes and the picture is re-cropped; and do not size the layer
+  itself in locked pixels or compensate it with `--app-top`, which in the host pushed the picture out of the visible
+  space entirely. Locked as a drawn size, the picture and its shade stay put while only the foreground glides.
 - The phone is the main screen (portrait, about 390 px wide); check that nothing overflows there, and that the text field
   stays above the keyboard and the safe area (`env(safe-area-inset-bottom)`).
 

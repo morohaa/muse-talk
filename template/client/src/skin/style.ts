@@ -91,26 +91,40 @@ export const CSS = `
 }
 
 /* ---------- the room ---------- */
-/* The background is its own fixed layer, locked to a pixel size
-   (--bg-width/--bg-height, recorded with no keyboard up; see keyboard.ts)
-   and pinned to the top of the visible space. Not viewport units: the host
-   WebView resizes the layout viewport when the keyboard opens, so even
-   100lvh changes under it and the picture would be re-cropped. The root
-   shrinks to the space above the keyboard and the foreground glides within
-   it, but the picture and its shade neither rescale nor slide: opening the
-   keyboard only covers its lower part. The 100vw/100dvh fallbacks cover the
-   first paint, before keyboard.ts writes the lock. It sits first in the
-   root, under the top bar, stage, composer and panels, which all paint
-   over it as before. */
-.room { position: fixed; left: 0; top: var(--app-top, 0px); width: var(--bg-width, 100vw); height: var(--bg-height, 100dvh); }
-.room picture, .room .shade { position: absolute; inset: 0; }
-.room picture { opacity: 0; transition: opacity 1.6s; }
-.room picture.shown { opacity: 1; }
-.room img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.room .shade { background: var(--shade); }
+/* The layer itself is plain fixed inset: 0 and may shrink with the
+   viewport; what is locked is the painting. background-size is the pixel
+   size recorded with no keyboard up (--bg-width/--bg-height, see
+   keyboard.ts), anchored to the top center, so the picture is drawn at
+   exactly the same size and place whatever the keyboard does — a shorter
+   layer only clips its lower part, never re-crops or slides it. (An
+   earlier version sized the layer itself in locked pixels and compensated
+   with --app-top; in the host WebView that pushed the picture out of the
+   visible space entirely, leaving the flat --base color.) The max() pair
+   is object-fit: cover spelled out for the 2:3 portrait art, so the
+   locked size crops instead of stretching; the landscape query swaps in
+   the 3:2 art and its formula. The shade's gradient is likewise sized to
+   the locked height, so it does not compress and darken over the picture
+   when the keyboard opens. The 100vw/100dvh fallbacks cover the first
+   paint, before keyboard.ts writes the lock. It sits first in the root,
+   under the top bar, stage, composer and panels, which paint over it. */
+.room { position: fixed; inset: 0; overflow: hidden; }
+.room .layer, .room .shade { position: absolute; inset: 0; background-repeat: no-repeat; background-position: 50% 0; }
+.room .layer {
+  background-image: var(--img-portrait);
+  background-size: max(var(--bg-width, 100vw), calc(var(--bg-height, 100dvh) * 0.6667)) max(var(--bg-height, 100dvh), calc(var(--bg-width, 100vw) * 1.5));
+  opacity: 0; transition: opacity 1.6s;
+}
+@media (min-aspect-ratio: 1/1) {
+  .room .layer {
+    background-image: var(--img-landscape);
+    background-size: max(var(--bg-width, 100vw), calc(var(--bg-height, 100dvh) * 1.5)) max(var(--bg-height, 100dvh), calc(var(--bg-width, 100vw) * 0.6667));
+  }
+}
+.room .layer.shown { opacity: 1; }
+.room .shade { background-image: var(--shade); background-size: 100% var(--bg-height, 100dvh); }
 
 /* ---------- top bar ---------- */
-.topbar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; transition: padding 0.32s ease; }
+.topbar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; }
 .who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 18px 5px 5px; border-radius: 999px; text-align: left; }
 .who img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
 .who > div { min-width: 0; }
@@ -128,7 +142,7 @@ export const CSS = `
 /* The rows do not depend on what is in them, so the face never moves. The
    top spacer is the smaller share, so the portrait and bubble sit a little
    above center and the bubble keeps the larger share for long lines. */
-.stage { position: relative; isolation: isolate; display: grid; grid-template-rows: minmax(0, 2.5fr) auto minmax(0, 8.5fr); justify-items: center; padding: 0 20px 52px; transition: grid-template-rows 0.32s ease, padding 0.32s ease; }
+.stage { position: relative; isolation: isolate; display: grid; grid-template-rows: minmax(0, 2.5fr) auto minmax(0, 8.5fr); justify-items: center; padding: 0 20px 52px; }
 /* Sized from the visible height (--app-height), so the portrait follows the
    keyboard instead of jumping with dvh; the transition smooths the steps. */
 .portrait { --size: clamp(110px, min(56vw, calc(var(--app-height, 100dvh) * 0.34)), 280px); grid-row: 2; position: relative; width: var(--size); height: var(--size); padding: 6px; border-radius: 50%; background: var(--rim); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); transition: width 0.32s ease, height 0.32s ease; }
@@ -140,7 +154,7 @@ export const CSS = `
 .faces img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0s 0.22s; }
 .faces img.shown { z-index: 1; opacity: 1; transition: opacity 0.22s; }
 
-.speech { grid-row: 3; display: flex; justify-content: center; width: 100%; min-height: 0; padding-top: 24px; transition: padding 0.32s ease; }
+.speech { grid-row: 3; display: flex; justify-content: center; width: 100%; min-height: 0; padding-top: 24px; }
 .bubble {
   position: relative; display: grid; grid-template-rows: minmax(0, 1fr); align-self: flex-start; place-items: center; width: min(100%, 520px); min-height: 64px; max-height: 100%;
   padding: 16px 22px; border-radius: 24px; background: var(--bubble); color: var(--on-bubble); text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22);
@@ -161,7 +175,7 @@ export const CSS = `
 @keyframes hop { 0%, 60%, 100% { opacity: 0.45; } 30% { opacity: 1; transform: translateY(-5px); } }
 
 /* ---------- the composer ---------- */
-.composer { position: relative; z-index: 3; width: 100%; max-width: 668px; margin: 0 auto; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); transition: padding 0.32s ease; }
+.composer { position: relative; z-index: 3; width: 100%; max-width: 668px; margin: 0 auto; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); }
 .messages { position: absolute; right: 14px; bottom: 100%; left: 14px; display: flex; justify-content: center; padding-bottom: 10px; pointer-events: none; }
 .messages > * { pointer-events: auto; animation: appear 0.25s ease-out; }
 .messages .said { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -183,11 +197,16 @@ export const CSS = `
 @keyframes listen { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent); } }
 
 /* ---------- keyboard open ---------- */
-/* Set by keyboard.ts from the visual viewport. The root already covers only
-   the visible space; here the stage compacts so the whole bubble, subtitle
-   included, stays above the composer: less spacer, a smaller portrait, and
-   the bubble row keeps the rest. Everything transitions, so opening and
-   closing the keyboard glide instead of jumping. */
+/* Set by keyboard.ts from the visual viewport, in the same frame as the
+   --app-height update, so there is no intermediate frame with one but not
+   the other. The root already covers only the visible space; here the
+   stage compacts so the whole bubble, subtitle included, stays above the
+   composer: less spacer, a smaller portrait, and the bubble row keeps the
+   rest. The containers carry no transition of their own: the viewport
+   itself animates as the keyboard slides, and layout transitions on top
+   of that lagged behind it and ghosted (a doubled portrait and bubble for
+   a frame as the keyboard closed). Only the portrait's size and the
+   bubble's padding transition, smoothing the class flip itself. */
 .mt.keyboard-open .topbar { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 4px; }
 /* The spacer row keeps only a sliver of the leftover height: at 0.6fr it
    still took over a third of it, and a two-line line plus a two-line

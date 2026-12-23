@@ -1,5 +1,5 @@
 // The room behind the character: day, evening or night, by the clock or as chosen.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import dayLandscape from "./assets/day-landscape.webp";
 import dayPortrait from "./assets/day-portrait.webp";
 import eveningLandscape from "./assets/evening-landscape.webp";
@@ -63,13 +63,25 @@ export function useScene() {
 }
 
 export function Room({ scene }: { scene: Scene }) {
+  // Painted as a background, not an <img>: style.ts gives the layer a
+  // background-size locked in pixels (--bg-width/--bg-height from
+  // keyboard.ts), so the picture's drawn size and top anchor never change
+  // when the keyboard opens — the layer only gets shorter and clips it.
+  // Both orientations ride along as custom properties; the stylesheet's
+  // aspect-ratio query picks one, as the <picture> source used to.
   return (
     <div className="room" aria-hidden="true">
       {(Object.keys(ROOMS) as Scene[]).map((name) => (
-        <picture key={name} className={name === scene ? "shown" : ""}>
-          <source media="(min-aspect-ratio: 1/1)" srcSet={ROOMS[name].landscape} />
-          <img src={ROOMS[name].portrait} alt="" />
-        </picture>
+        <div
+          key={name}
+          className={`layer${name === scene ? " shown" : ""}`}
+          style={
+            {
+              "--img-portrait": `url(${ROOMS[name].portrait})`,
+              "--img-landscape": `url(${ROOMS[name].landscape})`,
+            } as CSSProperties
+          }
+        />
       ))}
       <div className="shade" />
     </div>
