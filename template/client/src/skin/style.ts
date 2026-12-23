@@ -201,6 +201,18 @@ export const CSS = `
 .profile-row p { margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
 .profile-row .subtitle { color: var(--muted); font-size: 12px; }
 .profile-memories { margin-top: 16px; }
+.face-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+.face-cell { display: grid; justify-items: center; gap: 3px; padding: 4px 2px; border-radius: 12px; font-size: 11px; color: var(--muted); transition: background 0.2s, color 0.2s; }
+.face-cell img { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
+.face-cell[aria-pressed="true"] { background: var(--fill); color: var(--text); font-weight: 700; }
+.face-large { display: grid; justify-items: center; gap: 4px; margin: 12px 0 2px; }
+.face-large img { width: min(220px, 70vw); aspect-ratio: 1; border-radius: 24px; object-fit: cover; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+.face-large figcaption { color: var(--muted); font-size: 13px; font-weight: 700; }
+.voice-sample { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.voice-sample-play { flex: none; background: var(--accent); color: var(--on-accent); }
+.voice-sample-track { flex: 1; height: 6px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.voice-sample-track > div { height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.25s linear; }
+.voice-sample-time { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .switch { position: relative; width: 52px; height: 32px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 40%, transparent); transition: background 0.2s; }
 .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); transition: transform 0.2s; }
 .switch[aria-checked="true"] { background: var(--accent); }

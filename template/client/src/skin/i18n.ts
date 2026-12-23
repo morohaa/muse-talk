@@ -1,5 +1,6 @@
 // The interface's words, in Chinese and Japanese. The character's replies
 // stay Japanese either way, with Chinese subtitles under them.
+import type { Emotion } from "../../../server/src/talk";
 import type { Lang, Status } from "../core/talk";
 import type { SceneChoice } from "./scene";
 
@@ -14,6 +15,11 @@ export type Strings = {
   profileGreeting: string;
   profileMemories: (count: number) => string;
   profileMemoriesEmpty: string;
+  profileFaces: string;
+  profileVoiceSample: string;
+  playSample: string;
+  pauseSample: string;
+  emotions: Record<Emotion, string>;
   logEmpty: string;
   replyMissing: string;
   replyFailed: (error: string) => string;
@@ -68,6 +74,22 @@ export const STRINGS: Record<Lang, Strings> = {
     profileGreeting: "开场白",
     profileMemories: (count) => `她记住的事 · 记住了 ${count} 件`,
     profileMemoriesEmpty: "她记住的事 · 还没有",
+    profileFaces: "表情差分",
+    profileVoiceSample: "音色预览",
+    playSample: "播放音色预览",
+    pauseSample: "暂停音色预览",
+    emotions: {
+      neutral: "平静",
+      happy: "开心",
+      laugh: "大笑",
+      shy: "害羞",
+      surprised: "惊讶",
+      sad: "难过",
+      angry: "生气",
+      thinking: "思考",
+      troubled: "困扰",
+      sleepy: "困倦",
+    },
     logEmpty: "还没有聊过。",
     replyMissing: "回复还没有来",
     replyFailed: (error) => `没有送到(${error})`,
@@ -120,6 +142,22 @@ export const STRINGS: Record<Lang, Strings> = {
     profileGreeting: "あいさつ",
     profileMemories: (count) => `覚えていること · ${count}件`,
     profileMemoriesEmpty: "覚えていること · まだない",
+    profileFaces: "表情の差分",
+    profileVoiceSample: "声のサンプル",
+    playSample: "声のサンプルを聞く",
+    pauseSample: "声のサンプルを止める",
+    emotions: {
+      neutral: "ふつう",
+      happy: "うれしい",
+      laugh: "笑い",
+      shy: "照れ",
+      surprised: "驚き",
+      sad: "悲しい",
+      angry: "怒り",
+      thinking: "考え中",
+      troubled: "困り",
+      sleepy: "眠い",
+    },
     logEmpty: "まだ何も話していません。",
     replyMissing: "返事はまだありません",
     replyFailed: (error) => `届きませんでした(${error})`,

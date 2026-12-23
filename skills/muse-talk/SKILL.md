@@ -21,7 +21,8 @@ How it works, so that you can fix it when something goes wrong:
   chibi-tts inside the handler (`chibiSpeak`), from model files kept in `<space>/voice/chibi/`.
 - Each sentence also carries a Simplified Chinese subtitle (`translation`), shown under the Japanese and never
   spoken. The interface itself switches between Chinese (the default) and Japanese in the settings; replies stay
-  Japanese either way. Tapping the name plate at the top left opens the character's profile card.
+  Japanese either way. Tapping the name plate at the top left opens the character's profile card, which shows
+  all ten faces as a tappable grid and, when `profile.voiceSample` is set, a playable voice sample.
 - With `voice.irodori.voiceFile` empty or null the space is silent: replies are text, subtitles and faces only,
   with no spare voice and no waiting for voice files. Fill the path in to turn the whole voice flow back on.
 
@@ -94,7 +95,11 @@ write `character.json`, put the faces, fetch chibi-tts's models, build and publi
 `server/src/character.json` fields: `name`, `title` (the space's title), `userName`, `firstPerson`, `persona`,
 `speakingStyle`, `greeting` (shown before the first reply), `greetingTranslation` (its Chinese subtitle),
 `profile.intro` and `profile.address` (`{ "zh": ..., "ja": ... }`, for the profile card: a one-line introduction,
-and how she addresses the user), `voice.irodori.voiceFile` (empty or null for silent mode), `voice.chibi.voice`
+and how she addresses the user), `profile.voiceSample` (optional; a path under `client/src/`, usually
+`character/voice-sample.wav` — put a short greeting clip in her voice there when you build the space, e.g. with
+irodori-cpu's read-aloud script, and the profile card shows a play button for it; empty or missing hides the
+section, and `client/build.mjs` copies the file into `dist/assets/`), `voice.irodori.voiceFile` (empty or null
+for silent mode), `voice.chibi.voice`
 (`mio` or `yamato`), `voice.styleByEmotion` (how to speak each emotion, as irodori-cpu `instructions`),
 `install.repoDir`, `install.spaceDir` (this space's folder).
 

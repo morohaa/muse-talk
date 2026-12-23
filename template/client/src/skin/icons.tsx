@@ -17,4 +17,11 @@ export const ICONS = {
   send: icon(<path d="M12 19V6M6.5 11 12 5.5 17.5 11" />),
   stop: icon(<rect x="5.5" y="5.5" width="13" height="13" rx="3" />, true),
   play: icon(<path d="M8 6.2v11.6a.8.8 0 0 0 1.2.7l9.2-5.8a.8.8 0 0 0 0-1.4L9.2 5.5a.8.8 0 0 0-1.2.7Z" />, true),
+  pause: icon(
+    <>
+      <rect x="6.5" y="5" width="4" height="14" rx="1.2" />
+      <rect x="13.5" y="5" width="4" height="14" rx="1.2" />
+    </>,
+    true,
+  ),
 };

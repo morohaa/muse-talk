@@ -2,9 +2,9 @@
 // remembers, and the settings. A sheet from the bottom on a phone, a card at
 // the side on a wide screen. All words follow the interface language.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { character } from "../../../server/src/talk";
+import { character, EMOTIONS, type Emotion } from "../../../server/src/talk";
 import { api } from "../api";
-import { faceOf } from "../core/faces";
+import { FACES, faceOf } from "../core/faces";
 import { talk, type Lang, type TalkState, type Turn } from "../core/talk";
 import { ICONS } from "./icons";
 import { STRINGS } from "./i18n";
@@ -46,6 +46,100 @@ function Panel({
 
 // ---------- her profile card ----------
 
+/** The ten faces in a grid; tapping one shows it large above the grid. */
+function FaceGallery({ lang }: { lang: Lang }) {
+  const t = STRINGS[lang];
+  const [selected, setSelected] = useState<Emotion | null>(null);
+  return (
+    <div className="profile-row">
+      <h4>{t.profileFaces}</h4>
+      {selected && (
+        <figure className="face-large">
+          <img src={FACES[selected]} alt={t.emotions[selected]} />
+          <figcaption>{t.emotions[selected]}</figcaption>
+        </figure>
+      )}
+      <div className="face-grid">
+        {EMOTIONS.map((emotion) => (
+          <button
+            key={emotion}
+            className="face-cell"
+            aria-pressed={selected === emotion}
+            aria-label={t.emotions[emotion]}
+            onClick={() => setSelected(selected === emotion ? null : emotion)}
+          >
+            <img src={FACES[emotion]} alt="" loading="lazy" />
+            <span>{t.emotions[emotion]}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** Plays the voice sample named by profile.voiceSample in character.json.
+ * The file lives under client/src/ (e.g. character/voice-sample.wav);
+ * build.mjs copies it into dist/assets/, so the page fetches it from there. */
+function VoiceSample({ lang, path }: { lang: Lang; path: string }) {
+  const t = STRINGS[lang];
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [now, setNow] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const src = new URL(`./assets/${path.split("/").at(-1)}`, self.location.href).href;
+  useEffect(() => () => audio.current?.pause(), []);
+  function toggle() {
+    const el = audio.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+    } else {
+      if (el.ended) el.currentTime = 0;
+      void el.play().catch(() => setPlaying(false));
+    }
+  }
+  return (
+    <div className="profile-row">
+      <h4>{t.profileVoiceSample}</h4>
+      <div className="voice-sample">
+        <button
+          className="round voice-sample-play"
+          aria-label={playing ? t.pauseSample : t.playSample}
+          aria-pressed={playing}
+          onClick={toggle}
+        >
+          {playing ? ICONS.pause : ICONS.play}
+        </button>
+        <div className="voice-sample-track" aria-hidden="true">
+          <div style={{ width: duration ? `${Math.min(100, (now / duration) * 100)}%` : "0%" }} />
+        </div>
+        <span className="voice-sample-time">
+          {formatTime(now)} / {formatTime(duration)}
+        </span>
+        <audio
+          ref={audio}
+          src={src}
+          preload="metadata"
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => {
+            setPlaying(false);
+            setNow(0);
+          }}
+          onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function ProfilePanel({
   lang,
   subtitlesOn,
@@ -67,7 +161,11 @@ export function ProfilePanel({
   }, []);
   // Optional in character.json: an older character file may not have them.
   const extra = character as {
-    profile?: { intro?: Partial<Record<Lang, string>>; address?: Partial<Record<Lang, string>> };
+    profile?: {
+      intro?: Partial<Record<Lang, string>>;
+      address?: Partial<Record<Lang, string>>;
+      voiceSample?: string;
+    };
     greetingTranslation?: string;
   };
   const profile = extra.profile;
@@ -90,6 +188,8 @@ export function ProfilePanel({
             <p className="subtitle">{extra.greetingTranslation}</p>
           )}
         </div>
+        <FaceGallery lang={lang} />
+        {profile?.voiceSample && <VoiceSample lang={lang} path={profile.voiceSample} />}
         <button className="button profile-memories" onClick={onMemories}>
           {count ? t.profileMemories(count) : t.profileMemoriesEmpty}
         </button>
